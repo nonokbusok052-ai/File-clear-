@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pengaturan Passcode — G-Swift Relay</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(160deg, #1a6bbf 0%, #b8d4f0 50%, #e8f0fa 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 1.25rem;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.13);
+      padding: 2.5rem 2rem;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: #1a6bbf;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+      font-size: 1.1rem; font-weight: 800;
+    }
+
+    .logo-text {
+      font-size: 1rem; font-weight: 700;
+      color: #1a3a6b;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      font-size: 1.35rem; font-weight: 800;
+      color: #1a3a6b;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      color: #6b8ab0;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 2rem;
+    }
+
+    .section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #6b8ab0;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #1a6bbf;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 0.4rem;
+      margin-top: 1.1rem;
+    }
+
+    input[type="password"], input[type="text"] {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border: 2px solid #b8d4f0;
+      border-radius: 0.625rem;
+      font-size: 1rem;
+      color: #1a3a6b;
+      outline: none;
+      transition: border-color 0.2s;
+      background: #f5f9ff;
+    }
+
+    input:focus { border-color: #1a6bbf; background: #fff; }
+
+    .toggle-btn {
+      background: none; border: none; cursor: pointer;
+      color: #6b8ab0; font-size: 0.75rem;
+      margin-top: 0.3rem;
+      padding: 0;
+      text-decoration: underline;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 0.9rem;
+      border: none;
+      border-radius: 0.75rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      margin-top: 1.5rem;
+      letter-spacing: 0.04em;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn-yellow { background: #f5c700; color: #1a3a6b; }
+    .btn-yellow:hover { opacity: 0.92; }
+    .btn-gray { background: #e0e8f5; color: #1a3a6b; margin-top: 0.75rem; }
+    .btn-gray:hover { opacity: 0.85; }
+
+    .alert {
+      padding: 0.75rem 1rem;
+      border-radius: 0.6rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-top: 1.2rem;
+      display: none;
+    }
+
+    .alert-success { background: #d1fae5; color: #065f46; }
+    .alert-error   { background: #fee2e2; color: #991b1b; }
+
+    .divider {
+      height: 1px;
+      background: #e0e8f5;
+      margin: 1.75rem 0 1.25rem;
+    }
+
+    .info-box {
+      background: #f0f6ff;
+      border-left: 3px solid #1a6bbf;
+      border-radius: 0 0.5rem 0.5rem 0;
+      padding: 0.7rem 0.9rem;
+      font-size: 0.8rem;
+      color: #1a3a6b;
+      margin-top: 1.5rem;
+      line-height: 1.5;
+    }
+
+    .info-box strong { display: block; margin-bottom: 0.2rem; }
+
+    #step2 { display: none; }
+
+    .current-pass-display {
+      font-size: 0.85rem;
+      color: #6b8ab0;
+      margin-top: 0.4rem;
+    }
+
+    .current-pass-display span {
+      font-weight: 700;
+      color: #1a6bbf;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">G</div>
+    <div class="logo-text">G-Swift Relay</div>
+  </div>
+
+  <h2>Pengaturan Passcode</h2>
+  <p class="subtitle">Ganti passcode login admin</p>
+
+  <!-- Step 1: Verify current passcode -->
+  <div id="step1">
+    <p class="section-title">Verifikasi Passcode Sekarang</p>
+    <p class="current-pass-display">Passcode default: <span>Panel123</span></p>
+
+    <label for="currentPass">Passcode Saat Ini</label>
+    <input type="password" id="currentPass" placeholder="Masukkan passcode saat ini" autocomplete="current-password" />
+    <button class="toggle-btn" type="button" onclick="toggleVisibility('currentPass', this)">Tampilkan</button>
+
+    <div class="alert alert-error" id="errStep1">Passcode salah. Coba lagi.</div>
+
+    <button class="btn btn-yellow" onclick="verifyCurrentPass()">LANJUT</button>
+    <button class="btn btn-gray" onclick="window.location.href='/'">KEMBALI KE APP</button>
+  </div>
+
+  <!-- Step 2: Set new passcode -->
+  <div id="step2">
+    <p class="section-title">Buat Passcode Baru</p>
+
+    <label for="newPass">Passcode Baru</label>
+    <input type="password" id="newPass" placeholder="Minimal 4 karakter" autocomplete="new-password" />
+    <button class="toggle-btn" type="button" onclick="toggleVisibility('newPass', this)">Tampilkan</button>
+
+    <label for="confirmPass">Konfirmasi Passcode Baru</label>
+    <input type="password" id="confirmPass" placeholder="Ulangi passcode baru" autocomplete="new-password" />
+    <button class="toggle-btn" type="button" onclick="toggleVisibility('confirmPass', this)">Tampilkan</button>
+
+    <div class="alert alert-error"   id="errStep2"></div>
+    <div class="alert alert-success" id="successMsg">Passcode berhasil diubah! Anda akan diarahkan ke halaman login.</div>
+
+    <button class="btn btn-yellow" onclick="saveNewPass()">SIMPAN PASSCODE BARU</button>
+    <button class="btn btn-gray" onclick="backToStep1()">KEMBALI</button>
+
+    <div class="info-box">
+      <strong>Penting:</strong>
+      Passcode disimpan di browser ini. Jika Anda buka di browser lain, passcode default <strong>Panel123</strong> masih berlaku hingga diubah di browser tersebut.
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'admin_passcode';
+  const DEFAULT_PASS = 'Panel123';
+
+  function getCurrentPass() {
+    return localStorage.getItem(STORAGE_KEY) || DEFAULT_PASS;
+  }
+
+  function toggleVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    const isPass = input.type === 'password';
+    input.type = isPass ? 'text' : 'password';
+    btn.textContent = isPass ? 'Sembunyikan' : 'Tampilkan';
+  }
+
+  function showAlert(id, show) {
+    document.getElementById(id).style.display = show ? 'block' : 'none';
+  }
+
+  function verifyCurrentPass() {
+    const entered = document.getElementById('currentPass').value;
+    if (!entered) {
+      showAlert('errStep1', true);
+      document.getElementById('errStep1').textContent = 'Passcode tidak boleh kosong.';
+      return;
+    }
+    if (entered === getCurrentPass()) {
+      showAlert('errStep1', false);
+      document.getElementById('step1').style.display = 'none';
+      document.getElementById('step2').style.display = 'block';
+    } else {
+      showAlert('errStep1', true);
+      document.getElementById('errStep1').textContent = 'Passcode salah. Coba lagi.';
+      document.getElementById('currentPass').value = '';
+      document.getElementById('currentPass').focus();
+    }
+  }
+
+  function backToStep1() {
+    document.getElementById('step2').style.display = 'none';
+    document.getElementById('step1').style.display = 'block';
+    showAlert('errStep2', false);
+    showAlert('successMsg', false);
+    document.getElementById('newPass').value = '';
+    document.getElementById('confirmPass').value = '';
+  }
+
+  function saveNewPass() {
+    const newP  = document.getElementById('newPass').value;
+    const confP = document.getElementById('confirmPass').value;
+    const errEl = document.getElementById('errStep2');
+
+    showAlert('errStep2', false);
+    showAlert('successMsg', false);
+
+    if (!newP) {
+      errEl.textContent = 'Passcode baru tidak boleh kosong.';
+      showAlert('errStep2', true); return;
+    }
+    if (newP.length < 4) {
+      errEl.textContent = 'Passcode minimal 4 karakter.';
+      showAlert('errStep2', true); return;
+    }
+    if (newP !== confP) {
+      errEl.textContent = 'Konfirmasi passcode tidak cocok.';
+      showAlert('errStep2', true); return;
+    }
+
+    localStorage.setItem(STORAGE_KEY, newP);
+    localStorage.removeItem('admin_logged_in');
+
+    showAlert('successMsg', true);
+    document.querySelector('#step2 .btn-yellow').disabled = true;
+
+    setTimeout(() => { window.location.href = '/'; }, 2000);
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      if (document.getElementById('step1').style.display !== 'none') {
+        verifyCurrentPass();
+      } else {
+        saveNewPass();
+      }
+    }
+  });
+</script>
+</body>
+</html>
