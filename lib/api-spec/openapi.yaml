@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: G-Swift Email Relay API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: email
+    description: Email sending operations
+  - name: smtp
+    description: SMTP configuration operations
 paths:
   /healthz:
     get:
@@ -24,6 +28,97 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /smtp/test:
+    post:
+      operationId: testSmtp
+      tags: [smtp]
+      summary: Test SMTP connection
+      description: Test if SMTP settings are valid by connecting to the server
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmtpConfig"
+      responses:
+        "200":
+          description: Connection test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmtpTestResult"
+        "400":
+          description: Invalid config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /email/send:
+    post:
+      operationId: sendEmail
+      tags: [email]
+      summary: Send an email
+      description: Send an email using the provided SMTP configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailSendInput"
+      responses:
+        "200":
+          description: Email sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSendResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Send failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /email/history:
+    get:
+      operationId: getEmailHistory
+      tags: [email]
+      summary: Get email send history
+      description: Returns recent email send attempts with status
+      responses:
+        "200":
+          description: Email history list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EmailLog"
+
+  /smtp/presets:
+    get:
+      operationId: getSmtpPresets
+      tags: [smtp]
+      summary: Get SMTP provider presets
+      description: Returns list of common email provider SMTP presets
+      responses:
+        "200":
+          description: SMTP presets list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SmtpPreset"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +129,134 @@ components:
       required:
         - status
 
+    SmtpConfig:
+      type: object
+      required:
+        - host
+        - port
+        - user
+        - pass
+      properties:
+        host:
+          type: string
+          description: SMTP server hostname
+        port:
+          type: integer
+          description: SMTP server port (587, 465, 25)
+        user:
+          type: string
+          description: SMTP username or email
+        pass:
+          type: string
+          description: SMTP password or app password
+        name:
+          type: ["string", "null"]
+          description: Display name for sender
+        secure:
+          type: ["boolean", "null"]
+          description: Use SSL/TLS. Auto-detected from port if null.
+
+    SmtpTestResult:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        details:
+          type: ["string", "null"]
+
+    SmtpPreset:
+      type: object
+      required:
+        - name
+        - host
+        - port
+        - secure
+      properties:
+        name:
+          type: string
+        host:
+          type: string
+        port:
+          type: integer
+        secure:
+          type: boolean
+        notes:
+          type: ["string", "null"]
+
+    EmailSendInput:
+      type: object
+      required:
+        - to
+        - subject
+        - smtp
+      properties:
+        to:
+          type: string
+          description: Recipient email address (single or comma-separated)
+        subject:
+          type: string
+        html:
+          type: ["string", "null"]
+          description: HTML body
+        text:
+          type: ["string", "null"]
+          description: Plain text body
+        smtp:
+          $ref: "#/components/schemas/SmtpConfig"
+
+    EmailSendResult:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        messageId:
+          type: ["string", "null"]
+
+    EmailLog:
+      type: object
+      required:
+        - id
+        - to
+        - subject
+        - status
+        - sentAt
+        - smtpHost
+      properties:
+        id:
+          type: integer
+        to:
+          type: string
+        subject:
+          type: string
+        status:
+          type: string
+          enum: [success, failed]
+        error:
+          type: ["string", "null"]
+        sentAt:
+          type: string
+          format: date-time
+        smtpHost:
+          type: string
+        senderName:
+          type: ["string", "null"]
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+        details:
+          type: ["string", "null"]
