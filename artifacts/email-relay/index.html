@@ -24,5 +24,38 @@
   </head>
   <body>
     <div id="root"></div>
+    <a href="/settings.html" id="settings-link" style="
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(6px);
+      border: 1.5px solid #b8d4f0;
+      border-radius: 999px;
+      padding: 7px 20px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #1a6bbf;
+      text-decoration: none;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 0 2px 12px rgba(26,107,191,0.13);
+      z-index: 9999;
+      transition: background 0.2s, box-shadow 0.2s;
+      white-space: nowrap;
+    ">⚙ Ganti Passcode</a>
+    <script>
+      var link = document.getElementById('settings-link');
+      link.addEventListener('mouseenter', function() {
+        this.style.background = 'rgba(255,255,255,1)';
+        this.style.boxShadow = '0 4px 18px rgba(26,107,191,0.22)';
+      });
+      link.addEventListener('mouseleave', function() {
+        this.style.background = 'rgba(255,255,255,0.85)';
+        this.style.boxShadow = '0 2px 12px rgba(26,107,191,0.13)';
+      });
+    </script>
   </body>
 </html>
