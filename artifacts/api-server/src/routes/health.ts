@@ -8,4 +8,14 @@ router.get("/healthz", (_req, res) => {
   res.json(data);
 });
 
+router.get("/health", (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.json({
+    status: "ok",
+    relay: "active",
+    message: "G-Swift Relay active. System ready.",
+    timestamp: new Date().toISOString(),
+  });
+});
+
 export default router;
