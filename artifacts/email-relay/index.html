@@ -24,38 +24,231 @@
   </head>
   <body>
     <div id="root"></div>
-    <a href="/settings.html" id="settings-link" style="
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(255,255,255,0.85);
-      backdrop-filter: blur(6px);
-      border: 1.5px solid #b8d4f0;
-      border-radius: 999px;
-      padding: 7px 20px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #1a6bbf;
-      text-decoration: none;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      box-shadow: 0 2px 12px rgba(26,107,191,0.13);
-      z-index: 9999;
-      transition: background 0.2s, box-shadow 0.2s;
-      white-space: nowrap;
-    ">⚙ Ganti Passcode</a>
+
+    <!-- Passcode Modal Overlay -->
+    <div id="pc-overlay" style="display:none;position:fixed;inset:0;background:rgba(15,30,60,0.45);backdrop-filter:blur(4px);z-index:99999;align-items:center;justify-content:center;">
+      <div style="background:#fff;border-radius:1.25rem;box-shadow:0 12px 48px rgba(0,0,0,0.18);padding:2.2rem 2rem;width:100%;max-width:400px;margin:1rem;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;">
+          <div>
+            <div style="font-size:1.15rem;font-weight:800;color:#1a3a6b;">Ganti Passcode</div>
+            <div style="font-size:0.72rem;color:#6b8ab0;letter-spacing:0.08em;text-transform:uppercase;margin-top:2px;">Berlaku di semua perangkat</div>
+          </div>
+          <button onclick="pcClose()" style="background:#f0f4fa;border:none;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:1.1rem;color:#6b8ab0;display:flex;align-items:center;justify-content:center;">✕</button>
+        </div>
+
+        <!-- Step 1 -->
+        <div id="pc-s1">
+          <div style="font-size:0.7rem;font-weight:700;color:#1a6bbf;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.4rem;">Passcode Saat Ini</div>
+          <div style="position:relative;">
+            <input id="pc-cur" type="password" placeholder="Masukkan passcode saat ini" autocomplete="current-password"
+              style="width:100%;padding:0.7rem 1rem;border:2px solid #b8d4f0;border-radius:0.6rem;font-size:0.95rem;color:#1a3a6b;outline:none;background:#f5f9ff;box-sizing:border-box;"
+              onfocus="this.style.borderColor='#1a6bbf';this.style.background='#fff'"
+              onblur="this.style.borderColor='#b8d4f0';this.style.background='#f5f9ff'" />
+          </div>
+          <button onclick="pcToggle('pc-cur',this)" style="background:none;border:none;cursor:pointer;color:#6b8ab0;font-size:0.73rem;margin-top:0.3rem;padding:0;text-decoration:underline;">Tampilkan</button>
+          <div id="pc-e1" style="display:none;background:#fee2e2;color:#991b1b;border-radius:0.5rem;padding:0.6rem 0.8rem;font-size:0.82rem;font-weight:600;margin-top:0.8rem;"></div>
+          <button onclick="pcVerify()" id="pc-btn1"
+            style="width:100%;margin-top:1.2rem;padding:0.85rem;background:#f5c700;border:none;border-radius:0.75rem;font-size:0.92rem;font-weight:800;color:#1a3a6b;cursor:pointer;letter-spacing:0.04em;text-transform:uppercase;">
+            LANJUT
+          </button>
+        </div>
+
+        <!-- Step 2 -->
+        <div id="pc-s2" style="display:none;">
+          <div style="font-size:0.7rem;font-weight:700;color:#1a6bbf;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.4rem;">Passcode Baru</div>
+          <input id="pc-new" type="password" placeholder="Minimal 4 karakter" autocomplete="new-password"
+            style="width:100%;padding:0.7rem 1rem;border:2px solid #b8d4f0;border-radius:0.6rem;font-size:0.95rem;color:#1a3a6b;outline:none;background:#f5f9ff;box-sizing:border-box;"
+            onfocus="this.style.borderColor='#1a6bbf';this.style.background='#fff'"
+            onblur="this.style.borderColor='#b8d4f0';this.style.background='#f5f9ff'" />
+          <button onclick="pcToggle('pc-new',this)" style="background:none;border:none;cursor:pointer;color:#6b8ab0;font-size:0.73rem;margin-top:0.3rem;padding:0;text-decoration:underline;">Tampilkan</button>
+
+          <div style="font-size:0.7rem;font-weight:700;color:#1a6bbf;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.4rem;margin-top:1rem;">Konfirmasi Passcode Baru</div>
+          <input id="pc-conf" type="password" placeholder="Ulangi passcode baru" autocomplete="new-password"
+            style="width:100%;padding:0.7rem 1rem;border:2px solid #b8d4f0;border-radius:0.6rem;font-size:0.95rem;color:#1a3a6b;outline:none;background:#f5f9ff;box-sizing:border-box;"
+            onfocus="this.style.borderColor='#1a6bbf';this.style.background='#fff'"
+            onblur="this.style.borderColor='#b8d4f0';this.style.background='#f5f9ff'" />
+          <button onclick="pcToggle('pc-conf',this)" style="background:none;border:none;cursor:pointer;color:#6b8ab0;font-size:0.73rem;margin-top:0.3rem;padding:0;text-decoration:underline;">Tampilkan</button>
+
+          <div id="pc-e2" style="display:none;background:#fee2e2;color:#991b1b;border-radius:0.5rem;padding:0.6rem 0.8rem;font-size:0.82rem;font-weight:600;margin-top:0.8rem;"></div>
+          <div id="pc-ok" style="display:none;background:#d1fae5;color:#065f46;border-radius:0.5rem;padding:0.6rem 0.8rem;font-size:0.82rem;font-weight:600;margin-top:0.8rem;">Passcode berhasil diperbarui!</div>
+
+          <button onclick="pcSave()" id="pc-btn2"
+            style="width:100%;margin-top:1.2rem;padding:0.85rem;background:#f5c700;border:none;border-radius:0.75rem;font-size:0.92rem;font-weight:800;color:#1a3a6b;cursor:pointer;letter-spacing:0.04em;text-transform:uppercase;">
+            SIMPAN PASSCODE BARU
+          </button>
+          <button onclick="pcBack()"
+            style="width:100%;margin-top:0.6rem;padding:0.75rem;background:#e8f0fa;border:none;border-radius:0.75rem;font-size:0.85rem;font-weight:700;color:#1a3a6b;cursor:pointer;">
+            Kembali
+          </button>
+        </div>
+
+      </div>
+    </div>
+
     <script>
-      var link = document.getElementById('settings-link');
-      link.addEventListener('mouseenter', function() {
-        this.style.background = 'rgba(255,255,255,1)';
-        this.style.boxShadow = '0 4px 18px rgba(26,107,191,0.22)';
+    (function() {
+      // ---- Modal helpers ----
+      function el(id) { return document.getElementById(id); }
+
+      window.pcClose = function() {
+        el('pc-overlay').style.display = 'none';
+        el('pc-cur').value = '';
+        el('pc-new').value = '';
+        el('pc-conf').value = '';
+        el('pc-e1').style.display = 'none';
+        el('pc-e2').style.display = 'none';
+        el('pc-ok').style.display = 'none';
+        el('pc-s1').style.display = 'block';
+        el('pc-s2').style.display = 'none';
+        el('pc-btn1').disabled = false;
+        el('pc-btn2').disabled = false;
+      };
+
+      window.pcToggle = function(inputId, btn) {
+        var inp = el(inputId);
+        var isPass = inp.type === 'password';
+        inp.type = isPass ? 'text' : 'password';
+        btn.textContent = isPass ? 'Sembunyikan' : 'Tampilkan';
+      };
+
+      window.pcVerify = async function() {
+        var cur = el('pc-cur').value;
+        el('pc-e1').style.display = 'none';
+        if (!cur) { showErr('pc-e1', 'Passcode tidak boleh kosong.'); return; }
+        el('pc-btn1').disabled = true;
+        el('pc-btn1').textContent = 'Memverifikasi...';
+        try {
+          var res = await fetch('/api/settings/passcode/verify', {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ passcode: cur })
+          });
+          var d = await res.json();
+          if (d.valid) {
+            el('pc-s1').style.display = 'none';
+            el('pc-s2').style.display = 'block';
+          } else {
+            showErr('pc-e1', 'Passcode salah. Coba lagi.');
+            el('pc-cur').value = '';
+            el('pc-cur').focus();
+          }
+        } catch(e) { showErr('pc-e1', 'Gagal terhubung ke server.'); }
+        finally { el('pc-btn1').disabled = false; el('pc-btn1').textContent = 'LANJUT'; }
+      };
+
+      window.pcBack = function() {
+        el('pc-s2').style.display = 'none';
+        el('pc-s1').style.display = 'block';
+        el('pc-e2').style.display = 'none';
+        el('pc-new').value = '';
+        el('pc-conf').value = '';
+      };
+
+      window.pcSave = async function() {
+        var cur  = el('pc-cur').value;
+        var nw   = el('pc-new').value;
+        var conf = el('pc-conf').value;
+        el('pc-e2').style.display = 'none';
+        el('pc-ok').style.display = 'none';
+        if (!nw)           { showErr('pc-e2', 'Passcode baru tidak boleh kosong.'); return; }
+        if (nw.length < 4) { showErr('pc-e2', 'Passcode minimal 4 karakter.'); return; }
+        if (nw !== conf)   { showErr('pc-e2', 'Konfirmasi passcode tidak cocok.'); return; }
+        el('pc-btn2').disabled = true;
+        el('pc-btn2').textContent = 'Menyimpan...';
+        try {
+          var res = await fetch('/api/settings/passcode', {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ currentPasscode: cur, newPasscode: nw })
+          });
+          var d = await res.json();
+          if (res.ok && d.success) {
+            localStorage.setItem('admin_passcode', nw);
+            el('pc-ok').style.display = 'block';
+            el('pc-btn2').style.display = 'none';
+            setTimeout(function() { window.pcClose(); }, 1800);
+          } else {
+            showErr('pc-e2', d.error || 'Gagal menyimpan passcode.');
+            el('pc-btn2').disabled = false;
+            el('pc-btn2').textContent = 'SIMPAN PASSCODE BARU';
+          }
+        } catch(e) {
+          showErr('pc-e2', 'Gagal terhubung ke server.');
+          el('pc-btn2').disabled = false;
+          el('pc-btn2').textContent = 'SIMPAN PASSCODE BARU';
+        }
+      };
+
+      function showErr(id, msg) {
+        var e = el(id);
+        e.textContent = msg;
+        e.style.display = 'block';
+      }
+
+      // Close modal on overlay click
+      el('pc-overlay').addEventListener('click', function(e) {
+        if (e.target === this) window.pcClose();
       });
-      link.addEventListener('mouseleave', function() {
-        this.style.background = 'rgba(255,255,255,0.85)';
-        this.style.boxShadow = '0 2px 12px rgba(26,107,191,0.13)';
+
+      // ---- Inject "Ganti Passcode" button next to "Keluar" when logged in ----
+      var injected = false;
+
+      function injectBtn() {
+        var loggedIn = localStorage.getItem('admin_logged_in') === 'true';
+
+        // Remove button if logged out
+        if (!loggedIn) {
+          var old = document.getElementById('pc-inject-btn');
+          if (old) old.remove();
+          injected = false;
+          return;
+        }
+        if (injected && document.getElementById('pc-inject-btn')) return;
+
+        // Find "Keluar" button
+        var buttons = document.querySelectorAll('button');
+        var keluarBtn = null;
+        for (var i = 0; i < buttons.length; i++) {
+          if (buttons[i].textContent.trim() === 'Keluar') {
+            keluarBtn = buttons[i];
+            break;
+          }
+        }
+        if (!keluarBtn) return;
+        if (keluarBtn.parentNode.querySelector('#pc-inject-btn')) return;
+
+        var btn = document.createElement('button');
+        btn.id = 'pc-inject-btn';
+        btn.textContent = '⚙ Ganti Passcode';
+        // Copy the same Tailwind classes as Keluar, swap color to blue
+        btn.className = 'bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-1.5 rounded-lg text-[9px] font-bold transition-colors shadow-sm uppercase px-4 cursor-pointer';
+        btn.style.cssText = 'background:#dbeafe;color:#1d4ed8;border:none;border-radius:8px;padding:6px 14px;font-size:9px;font-weight:700;cursor:pointer;letter-spacing:0.06em;text-transform:uppercase;box-shadow:0 1px 4px rgba(0,0,0,0.08);margin-right:6px;white-space:nowrap;';
+        btn.onmouseenter = function() { this.style.background = '#bfdbfe'; };
+        btn.onmouseleave = function() { this.style.background = '#dbeafe'; };
+        btn.onclick = function() {
+          el('pc-overlay').style.display = 'flex';
+          setTimeout(function(){ el('pc-cur') && el('pc-cur').focus(); }, 100);
+        };
+
+        keluarBtn.parentNode.insertBefore(btn, keluarBtn);
+        injected = true;
+      }
+
+      // Watch for DOM changes (React re-renders)
+      var observer = new MutationObserver(function() { injectBtn(); });
+      observer.observe(document.body, { childList: true, subtree: true });
+
+      // Also poll as fallback
+      setInterval(injectBtn, 800);
+
+      // Keyboard: Enter to submit
+      document.addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter') return;
+        var overlay = el('pc-overlay');
+        if (!overlay || overlay.style.display === 'none') return;
+        if (el('pc-s1').style.display !== 'none') window.pcVerify();
+        else if (el('pc-s2').style.display !== 'none') window.pcSave();
       });
+    })();
     </script>
   </body>
 </html>
