@@ -118,11 +118,12 @@
       letter-spacing: 0.04em;
     }
 
-    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:not(:disabled):active { transform: scale(0.98); }
     .btn-yellow { background: #f5c700; color: #1a3a6b; }
-    .btn-yellow:hover { opacity: 0.92; }
+    .btn-yellow:not(:disabled):hover { opacity: 0.92; }
     .btn-gray { background: #e0e8f5; color: #1a3a6b; margin-top: 0.75rem; }
-    .btn-gray:hover { opacity: 0.85; }
+    .btn-gray:not(:disabled):hover { opacity: 0.85; }
 
     .alert {
       padding: 0.75rem 1rem;
@@ -135,12 +136,7 @@
 
     .alert-success { background: #d1fae5; color: #065f46; }
     .alert-error   { background: #fee2e2; color: #991b1b; }
-
-    .divider {
-      height: 1px;
-      background: #e0e8f5;
-      margin: 1.75rem 0 1.25rem;
-    }
+    .alert-info    { background: #e0f0ff; color: #1a3a6b; }
 
     .info-box {
       background: #f0f6ff;
@@ -155,19 +151,45 @@
 
     .info-box strong { display: block; margin-bottom: 0.2rem; }
 
-    #step2 { display: none; }
-
-    .current-pass-display {
-      font-size: 0.85rem;
-      color: #6b8ab0;
-      margin-top: 0.4rem;
-    }
-
-    .current-pass-display span {
+    .badge-online {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      background: #d1fae5;
+      color: #065f46;
+      font-size: 0.7rem;
       font-weight: 700;
-      color: #1a6bbf;
-      font-family: monospace;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      margin-left: 0.5rem;
+      vertical-align: middle;
     }
+
+    .badge-online::before {
+      content: '';
+      width: 6px; height: 6px;
+      background: #10b981;
+      border-radius: 50%;
+    }
+
+    #step2 { display: none; }
+    #loadingOverlay {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 0 1rem;
+      color: #6b8ab0;
+      font-size: 0.9rem;
+    }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid #b8d4f0;
+      border-top-color: #1a6bbf;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-right: 0.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
@@ -177,13 +199,17 @@
     <div class="logo-text">G-Swift Relay</div>
   </div>
 
-  <h2>Pengaturan Passcode</h2>
-  <p class="subtitle">Ganti passcode login admin</p>
+  <h2>Pengaturan Passcode <span class="badge-online">Online</span></h2>
+  <p class="subtitle">Berlaku di semua perangkat</p>
+
+  <div id="loadingOverlay">
+    <div class="spinner"></div>
+    Menghubungkan ke server...
+  </div>
 
   <!-- Step 1: Verify current passcode -->
-  <div id="step1">
+  <div id="step1" style="display:none">
     <p class="section-title">Verifikasi Passcode Sekarang</p>
-    <p class="current-pass-display">Passcode default: <span>Panel123</span></p>
 
     <label for="currentPass">Passcode Saat Ini</label>
     <input type="password" id="currentPass" placeholder="Masukkan passcode saat ini" autocomplete="current-password" />
@@ -191,7 +217,7 @@
 
     <div class="alert alert-error" id="errStep1">Passcode salah. Coba lagi.</div>
 
-    <button class="btn btn-yellow" onclick="verifyCurrentPass()">LANJUT</button>
+    <button class="btn btn-yellow" id="btnVerify" onclick="verifyCurrentPass()">LANJUT</button>
     <button class="btn btn-gray" onclick="window.location.href='/'">KEMBALI KE APP</button>
   </div>
 
@@ -208,53 +234,79 @@
     <button class="toggle-btn" type="button" onclick="toggleVisibility('confirmPass', this)">Tampilkan</button>
 
     <div class="alert alert-error"   id="errStep2"></div>
-    <div class="alert alert-success" id="successMsg">Passcode berhasil diubah! Anda akan diarahkan ke halaman login.</div>
+    <div class="alert alert-success" id="successMsg">Passcode berhasil diperbarui! Mengarahkan ke halaman login...</div>
 
-    <button class="btn btn-yellow" onclick="saveNewPass()">SIMPAN PASSCODE BARU</button>
+    <button class="btn btn-yellow" id="btnSave" onclick="saveNewPass()">SIMPAN PASSCODE BARU</button>
     <button class="btn btn-gray" onclick="backToStep1()">KEMBALI</button>
 
     <div class="info-box">
-      <strong>Penting:</strong>
-      Passcode disimpan di browser ini. Jika Anda buka di browser lain, passcode default <strong>Panel123</strong> masih berlaku hingga diubah di browser tersebut.
+      <strong>Passcode tersimpan di server</strong>
+      Perubahan langsung berlaku di semua perangkat dan browser secara otomatis.
     </div>
   </div>
 </div>
 
 <script>
-  const STORAGE_KEY = 'admin_passcode';
-  const DEFAULT_PASS = 'Panel123';
-
-  function getCurrentPass() {
-    return localStorage.getItem(STORAGE_KEY) || DEFAULT_PASS;
-  }
-
   function toggleVisibility(inputId, btn) {
-    const input = document.getElementById(inputId);
-    const isPass = input.type === 'password';
+    var input = document.getElementById(inputId);
+    var isPass = input.type === 'password';
     input.type = isPass ? 'text' : 'password';
     btn.textContent = isPass ? 'Sembunyikan' : 'Tampilkan';
   }
 
-  function showAlert(id, show) {
-    document.getElementById(id).style.display = show ? 'block' : 'none';
+  function showAlert(id, show, msg) {
+    var el = document.getElementById(id);
+    el.style.display = show ? 'block' : 'none';
+    if (msg) el.textContent = msg;
   }
 
-  function verifyCurrentPass() {
-    const entered = document.getElementById('currentPass').value;
+  function setLoading(btnId, loading) {
+    var btn = document.getElementById(btnId);
+    if (btn) btn.disabled = loading;
+  }
+
+  async function init() {
+    try {
+      var res = await fetch('/api/settings/passcode');
+      if (!res.ok) throw new Error('Server error');
+      document.getElementById('loadingOverlay').style.display = 'none';
+      document.getElementById('step1').style.display = 'block';
+    } catch(e) {
+      document.getElementById('loadingOverlay').innerHTML =
+        '<span style="color:#991b1b">Tidak bisa terhubung ke server. Coba refresh halaman.</span>';
+    }
+  }
+
+  async function verifyCurrentPass() {
+    var entered = document.getElementById('currentPass').value;
+    showAlert('errStep1', false);
+
     if (!entered) {
-      showAlert('errStep1', true);
-      document.getElementById('errStep1').textContent = 'Passcode tidak boleh kosong.';
+      showAlert('errStep1', true, 'Passcode tidak boleh kosong.');
       return;
     }
-    if (entered === getCurrentPass()) {
-      showAlert('errStep1', false);
-      document.getElementById('step1').style.display = 'none';
-      document.getElementById('step2').style.display = 'block';
-    } else {
-      showAlert('errStep1', true);
-      document.getElementById('errStep1').textContent = 'Passcode salah. Coba lagi.';
-      document.getElementById('currentPass').value = '';
-      document.getElementById('currentPass').focus();
+
+    setLoading('btnVerify', true);
+    try {
+      var res = await fetch('/api/settings/passcode/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: entered })
+      });
+      var data = await res.json();
+      if (data.valid) {
+        showAlert('errStep1', false);
+        document.getElementById('step1').style.display = 'none';
+        document.getElementById('step2').style.display = 'block';
+      } else {
+        showAlert('errStep1', true, 'Passcode salah. Coba lagi.');
+        document.getElementById('currentPass').value = '';
+        document.getElementById('currentPass').focus();
+      }
+    } catch(e) {
+      showAlert('errStep1', true, 'Gagal terhubung ke server. Coba lagi.');
+    } finally {
+      setLoading('btnVerify', false);
     }
   }
 
@@ -267,45 +319,56 @@
     document.getElementById('confirmPass').value = '';
   }
 
-  function saveNewPass() {
-    const newP  = document.getElementById('newPass').value;
-    const confP = document.getElementById('confirmPass').value;
-    const errEl = document.getElementById('errStep2');
+  async function saveNewPass() {
+    var currentP = document.getElementById('currentPass').value;
+    var newP     = document.getElementById('newPass').value;
+    var confP    = document.getElementById('confirmPass').value;
 
     showAlert('errStep2', false);
     showAlert('successMsg', false);
 
     if (!newP) {
-      errEl.textContent = 'Passcode baru tidak boleh kosong.';
-      showAlert('errStep2', true); return;
+      showAlert('errStep2', true, 'Passcode baru tidak boleh kosong.'); return;
     }
     if (newP.length < 4) {
-      errEl.textContent = 'Passcode minimal 4 karakter.';
-      showAlert('errStep2', true); return;
+      showAlert('errStep2', true, 'Passcode minimal 4 karakter.'); return;
     }
     if (newP !== confP) {
-      errEl.textContent = 'Konfirmasi passcode tidak cocok.';
-      showAlert('errStep2', true); return;
+      showAlert('errStep2', true, 'Konfirmasi passcode tidak cocok.'); return;
     }
 
-    localStorage.setItem(STORAGE_KEY, newP);
-    localStorage.removeItem('admin_logged_in');
-
-    showAlert('successMsg', true);
-    document.querySelector('#step2 .btn-yellow').disabled = true;
-
-    setTimeout(() => { window.location.href = '/'; }, 2000);
+    setLoading('btnSave', true);
+    try {
+      var res = await fetch('/api/settings/passcode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPasscode: currentP, newPasscode: newP })
+      });
+      var data = await res.json();
+      if (res.ok && data.success) {
+        localStorage.removeItem('admin_logged_in');
+        showAlert('successMsg', true);
+        document.getElementById('btnSave').disabled = true;
+        setTimeout(function() { window.location.href = '/'; }, 2000);
+      } else {
+        showAlert('errStep2', true, data.error || 'Gagal menyimpan passcode.');
+      }
+    } catch(e) {
+      showAlert('errStep2', true, 'Gagal terhubung ke server. Coba lagi.');
+    } finally {
+      setLoading('btnSave', false);
+    }
   }
 
   document.addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') {
-      if (document.getElementById('step1').style.display !== 'none') {
-        verifyCurrentPass();
-      } else {
-        saveNewPass();
-      }
-    }
+    if (e.key !== 'Enter') return;
+    var s1 = document.getElementById('step1');
+    var s2 = document.getElementById('step2');
+    if (s1 && s1.style.display !== 'none') verifyCurrentPass();
+    else if (s2 && s2.style.display !== 'none') saveNewPass();
   });
+
+  init();
 </script>
 </body>
 </html>

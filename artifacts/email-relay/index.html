@@ -4,8 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>server pengiriman email cepat</title>
-    <script type="module" crossorigin src="/assets/index-Brkz5G7f.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-BaEe8AX0.css">
+    <script>
+      (function() {
+        try {
+          var xhr = new XMLHttpRequest();
+          xhr.open('GET', '/api/settings/passcode', false);
+          xhr.send();
+          if (xhr.status === 200) {
+            var data = JSON.parse(xhr.responseText);
+            if (data && data.passcode) {
+              localStorage.setItem('admin_passcode', data.passcode);
+            }
+          }
+        } catch(e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-Brkz5G7f.js"></script>
   </head>
   <body>
     <div id="root"></div>
