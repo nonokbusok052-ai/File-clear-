@@ -4,6 +4,8 @@ import smtpRouter from "./smtp";
 import emailRouter from "./email";
 import sendEmailRouter from "./sendEmail";
 import settingsRouter from "./settings";
+import trackRouter from "./track";
+import notificationsRouter from "./notifications";
 
 const router: IRouter = Router();
 
@@ -12,5 +14,7 @@ router.use(smtpRouter);
 router.use(emailRouter);
 router.use(sendEmailRouter);
 router.use(settingsRouter);
+router.use(trackRouter);
+router.use(notificationsRouter);
 
 export default router;

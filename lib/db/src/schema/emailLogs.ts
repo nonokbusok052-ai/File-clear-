@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -11,6 +11,10 @@ export const emailLogsTable = pgTable("email_logs", {
   sentAt: timestamp("sent_at").notNull().defaultNow(),
   smtpHost: text("smtp_host").notNull(),
   senderName: text("sender_name"),
+  trackingId: text("tracking_id").unique(),
+  openedAt: timestamp("opened_at"),
+  openCount: integer("open_count").notNull().default(0),
+  seenByAdmin: boolean("seen_by_admin").notNull().default(false),
 });
 
 export const insertEmailLogSchema = createInsertSchema(emailLogsTable).omit({ id: true, sentAt: true });

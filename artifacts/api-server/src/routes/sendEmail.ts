@@ -1,8 +1,27 @@
 import { Router } from "express";
 import nodemailer from "nodemailer";
+import { randomUUID } from "crypto";
 import { db } from "@workspace/db";
 import { emailLogsTable } from "@workspace/db";
 import { logger } from "../lib/logger";
+
+function getBaseUrl(): string {
+  const domains = process.env["REPLIT_DOMAINS"];
+  if (domains) {
+    const first = domains.split(",")[0]?.trim();
+    if (first) return `https://${first}`;
+  }
+  return `http://localhost:${process.env["PORT"] || 5000}`;
+}
+
+function injectTrackingPixel(html: string, trackingId: string): string {
+  const pixelUrl = `${getBaseUrl()}/api/track/${trackingId}.gif`;
+  const pixel = `<img src="${pixelUrl}" width="1" height="1" style="display:none;border:0;width:1px;height:1px;" alt="" />`;
+  if (/<\/body>/i.test(html)) {
+    return html.replace(/<\/body>/i, `${pixel}</body>`);
+  }
+  return html + pixel;
+}
 
 const router = Router();
 
@@ -90,12 +109,15 @@ router.post("/send-email", async (req, res) => {
       greetingTimeout: 10000,
     });
 
+    const trackingId = randomUUID();
+    const htmlWithPixel = html ? injectTrackingPixel(html, trackingId) : undefined;
+
     await transporter.sendMail({
       from: `"${fromName}" <${smtpUser}>`,
       to,
       subject: subject || "Tanpa Subjek",
       text: text || "",
-      html: html || "",
+      html: htmlWithPixel || html || "",
     });
 
     logger.info({ to, host: smtpHost }, "Email sent via /api/send-email");
@@ -109,6 +131,9 @@ router.post("/send-email", async (req, res) => {
         error: null,
         smtpHost: smtpHost || "",
         senderName: fromName || null,
+        trackingId,
+        openCount: 0,
+        seenByAdmin: false,
       });
     } catch (_dbErr) {
       // Log tapi jangan gagalkan response
