@@ -119,11 +119,11 @@ router.post("/send-email", async (req, res) => {
 
     const trackingId = randomUUID();
 
-    // Inject pixel + rewrite links for tracking
-    let htmlTracked = html || "";
-    if (htmlTracked) {
-      htmlTracked = rewriteLinks(htmlTracked, trackingId);
-      htmlTracked = injectTrackingPixel(htmlTracked, trackingId);
+    // Hanya inject tracking pixel — link rewriting dinonaktifkan karena
+    // mengubah semua href ke domain tracker memicu spam filter penerima
+    let htmlFinal = html || "";
+    if (htmlFinal) {
+      htmlFinal = injectTrackingPixel(htmlFinal, trackingId);
     }
 
     await transporter.sendMail({
@@ -131,7 +131,7 @@ router.post("/send-email", async (req, res) => {
       to,
       subject: subject || "Tanpa Subjek",
       text: text || "",
-      html: htmlTracked || html || "",
+      html: htmlFinal,
     });
 
     logger.info({ to, host: smtpHost }, "Email sent via /api/send-email");
