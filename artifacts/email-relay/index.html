@@ -86,6 +86,16 @@
       </div>
     </div>
 
+    <!-- Toast Container -->
+    <div id="toast-container" style="position:fixed;top:70px;right:16px;z-index:999999;display:flex;flex-direction:column;gap:10px;pointer-events:none;"></div>
+
+    <style>
+      @keyframes toastIn  { from { opacity:0; transform:translateX(110%); } to { opacity:1; transform:translateX(0); } }
+      @keyframes toastOut { from { opacity:1; transform:translateX(0); }    to { opacity:0; transform:translateX(110%); } }
+      .toast-item { animation: toastIn 0.35s cubic-bezier(0.34,1.56,0.64,1) forwards; pointer-events:all; }
+      .toast-item.hiding { animation: toastOut 0.3s ease-in forwards; }
+    </style>
+
     <!-- Notification Bell Panel -->
     <div id="nb-panel" style="display:none;position:fixed;top:56px;right:16px;width:340px;max-width:calc(100vw - 32px);background:#fff;border-radius:1rem;box-shadow:0 8px 40px rgba(0,0,0,0.18);z-index:99998;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden;">
       <div style="padding:1rem 1.2rem 0.75rem;border-bottom:1px solid #e8f0fa;display:flex;align-items:center;justify-content:space-between;">
@@ -199,9 +209,36 @@
         if (e.target === this) window.pcClose();
       });
 
+      // ---- Toast ----
+      function showToast(icon, title, body, color) {
+        var container = document.getElementById('toast-container');
+        if (!container) return;
+        var toast = document.createElement('div');
+        toast.className = 'toast-item';
+        toast.style.cssText = 'background:#fff;border-left:4px solid ' + color + ';border-radius:10px;box-shadow:0 4px 24px rgba(0,0,0,0.15);padding:12px 14px 12px 12px;min-width:280px;max-width:320px;display:flex;align-items:flex-start;gap:10px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;';
+        toast.innerHTML =
+          '<div style="font-size:1.2rem;line-height:1;">' + icon + '</div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-size:0.8rem;font-weight:800;color:#1a3a6b;margin-bottom:2px;">' + title + '</div>' +
+            '<div style="font-size:0.75rem;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + body + '</div>' +
+          '</div>' +
+          '<button onclick="this.parentNode.remove()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:1rem;padding:0;line-height:1;flex-shrink:0;">✕</button>';
+        toast.addEventListener('click', function(e) {
+          if (e.target.tagName === 'BUTTON') return;
+          nbTogglePanel();
+          this.remove();
+        });
+        container.appendChild(toast);
+        setTimeout(function() {
+          toast.classList.add('hiding');
+          setTimeout(function() { toast.remove(); }, 320);
+        }, 5000);
+      }
+
       // ---- Notification Bell ----
       var nbUnseenCount = 0;
       var nbPanelOpen = false;
+      var nbSeenIds = {};   // track IDs+clickCount sudah ditampilkan toastnya
 
       function nbFormatTime(iso) {
         if (!iso) return '';
@@ -214,15 +251,49 @@
         return d.toLocaleDateString('id-ID', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
       }
 
+      var nbIsFirstFetch = true;
+
       async function nbFetch() {
         if (localStorage.getItem('admin_logged_in') !== 'true') return;
         try {
           var res = await fetch('/api/notifications/opens');
           if (!res.ok) return;
           var data = await res.json();
-          nbUnseenCount = data.unseen || 0;
+          var items = data.items || [];
+          var newCount = data.unseen || 0;
+
+          // Deteksi notifikasi baru & tampilkan toast (skip saat pertama kali load)
+          if (!nbIsFirstFetch) {
+            items.forEach(function(item) {
+              var clickKey = 'c' + item.id + '_' + item.clickCount;
+              var openKey  = 'o' + item.id + '_' + item.openCount;
+              var shortTo  = (item.to || '').length > 28 ? (item.to || '').slice(0,25) + '...' : (item.to || '');
+
+              // Toast untuk klik baru
+              if (item.clickCount > 0 && !nbSeenIds[clickKey]) {
+                nbSeenIds[clickKey] = true;
+                showToast('🔗', 'Link diklik!',
+                  shortTo + ' — ' + (item.subject || ''), '#22c55e');
+              }
+              // Toast untuk buka baru (hanya jika belum ada klik)
+              if (item.openCount > 0 && !nbSeenIds[openKey] && item.clickCount === 0) {
+                nbSeenIds[openKey] = true;
+                showToast('📖', 'Email dibuka',
+                  shortTo + ' — ' + (item.subject || ''), '#60a5fa');
+              }
+            });
+          } else {
+            // Pertama kali: tandai semua sudah diketahui agar tidak toast massal
+            items.forEach(function(item) {
+              nbSeenIds['c' + item.id + '_' + item.clickCount] = true;
+              nbSeenIds['o' + item.id + '_' + item.openCount] = true;
+            });
+            nbIsFirstFetch = false;
+          }
+
+          nbUnseenCount = newCount;
           nbUpdateBadge();
-          if (nbPanelOpen) nbRenderList(data.items || []);
+          if (nbPanelOpen) nbRenderList(items);
         } catch(e) {}
       }
 
