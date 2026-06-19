@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { db, emailLogsTable } from "@workspace/db";
-import { eq, and, gt, desc } from "drizzle-orm";
+import { eq, and, sql, desc } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
 const router = Router();
 
-// GET /api/notifications/opens — ambil email yang sudah dibuka tapi belum dilihat admin
+// GET /api/notifications/opens — email dibuka atau diklik, belum dilihat admin
 router.get("/notifications/opens", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   try {
@@ -16,13 +16,14 @@ router.get("/notifications/opens", async (_req, res) => {
         subject: emailLogsTable.subject,
         openedAt: emailLogsTable.openedAt,
         openCount: emailLogsTable.openCount,
+        clickCount: emailLogsTable.clickCount,
         sentAt: emailLogsTable.sentAt,
         seenByAdmin: emailLogsTable.seenByAdmin,
       })
       .from(emailLogsTable)
       .where(
         and(
-          gt(emailLogsTable.openCount, 0),
+          sql`(${emailLogsTable.openCount} > 0 OR ${emailLogsTable.clickCount} > 0)`,
           eq(emailLogsTable.seenByAdmin, false)
         )
       )
@@ -36,7 +37,7 @@ router.get("/notifications/opens", async (_req, res) => {
   }
 });
 
-// POST /api/notifications/seen — tandai semua notifikasi sudah dilihat
+// POST /api/notifications/seen — tandai semua sudah dilihat
 router.post("/notifications/seen", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   try {
@@ -45,7 +46,7 @@ router.post("/notifications/seen", async (_req, res) => {
       .set({ seenByAdmin: true })
       .where(
         and(
-          gt(emailLogsTable.openCount, 0),
+          sql`(${emailLogsTable.openCount} > 0 OR ${emailLogsTable.clickCount} > 0)`,
           eq(emailLogsTable.seenByAdmin, false)
         )
       );

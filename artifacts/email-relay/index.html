@@ -250,15 +250,21 @@
         list.innerHTML = items.map(function(item) {
           var initials = (item.to || '?').charAt(0).toUpperCase();
           var timeStr = nbFormatTime(item.openedAt);
-          var countStr = item.openCount > 1 ? ' (' + item.openCount + '× dibuka)' : '';
+          var hasClick = item.clickCount > 0;
+          var hasOpen = item.openCount > 0;
+          var badges = [];
+          if (hasOpen) badges.push('<span style="background:#dbeafe;color:#1d4ed8;border-radius:4px;padding:1px 6px;font-size:0.65rem;font-weight:700;">📖 Dibuka ' + item.openCount + '×</span>');
+          if (hasClick) badges.push('<span style="background:#dcfce7;color:#15803d;border-radius:4px;padding:1px 6px;font-size:0.65rem;font-weight:700;">🔗 Klik ' + item.clickCount + '×</span>');
+          var dotColor = hasClick ? '#22c55e' : '#60a5fa';
           return '<div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.75rem 1.2rem;border-bottom:1px solid #f0f4fa;">' +
             '<div style="width:36px;height:36px;min-width:36px;background:#dbeafe;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.85rem;font-weight:800;color:#1d4ed8;">' + initials + '</div>' +
             '<div style="flex:1;min-width:0;">' +
               '<div style="font-size:0.8rem;font-weight:700;color:#1a3a6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (item.to || '') + '</div>' +
               '<div style="font-size:0.75rem;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">' + (item.subject || '') + '</div>' +
-              '<div style="font-size:0.7rem;color:#94a3b8;margin-top:3px;">📖 Dibaca ' + timeStr + countStr + '</div>' +
+              '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">' + badges.join('') + '</div>' +
+              '<div style="font-size:0.68rem;color:#94a3b8;margin-top:3px;">' + timeStr + '</div>' +
             '</div>' +
-            '<div style="width:8px;height:8px;min-width:8px;background:#22c55e;border-radius:50%;margin-top:4px;"></div>' +
+            '<div style="width:8px;height:8px;min-width:8px;background:' + dotColor + ';border-radius:50%;margin-top:6px;"></div>' +
           '</div>';
         }).join('');
       }

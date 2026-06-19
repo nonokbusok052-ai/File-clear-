@@ -19,3 +19,4 @@
 
 export * from "./emailLogs";
 export * from "./settings";
+export * from "./emailClickLogs";

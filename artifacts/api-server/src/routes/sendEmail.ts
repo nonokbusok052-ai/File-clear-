@@ -15,12 +15,25 @@ function getBaseUrl(): string {
 }
 
 function injectTrackingPixel(html: string, trackingId: string): string {
-  const pixelUrl = `${getBaseUrl()}/api/track/${trackingId}.gif`;
+  const base = getBaseUrl();
+  const pixelUrl = `${base}/api/track/${trackingId}.gif`;
   const pixel = `<img src="${pixelUrl}" width="1" height="1" style="display:none;border:0;width:1px;height:1px;" alt="" />`;
   if (/<\/body>/i.test(html)) {
     return html.replace(/<\/body>/i, `${pixel}</body>`);
   }
   return html + pixel;
+}
+
+function rewriteLinks(html: string, trackingId: string): string {
+  const base = getBaseUrl();
+  // Rewrite all href="http..." links (skip mailto and anchor links)
+  return html.replace(
+    /href="(https?:\/\/[^"]+)"/gi,
+    (_match, url: string) => {
+      const clickUrl = `${base}/api/track-click/${trackingId}?url=${encodeURIComponent(url)}`;
+      return `href="${clickUrl}"`;
+    }
+  );
 }
 
 const router = Router();
@@ -34,7 +47,6 @@ router.options("/send-email", (_req, res) => {
 
 router.post("/send-email", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  const headers = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" };
 
   const namaPengirimDefault = "";
 
@@ -47,10 +59,8 @@ router.post("/send-email", async (req, res) => {
       text?: string;
     };
 
-    // Support both 'smtp' and 'smtpConfig' field names, same as original
     const smtpSettings = (body["smtpConfig"] || body["smtp"] || {}) as Record<string, unknown>;
 
-    // Support semua variasi field name untuk nama pengirim
     const fromName =
       (smtpSettings["name"] as string) ||
       (smtpSettings["nama"] as string) ||
@@ -58,7 +68,6 @@ router.post("/send-email", async (req, res) => {
       (smtpSettings["senderName"] as string) ||
       namaPengirimDefault;
 
-    // Support semua variasi field name untuk kredensial SMTP
     const smtpUser =
       (smtpSettings["user"] as string) ||
       (smtpSettings["username"] as string) ||
@@ -97,7 +106,6 @@ router.post("/send-email", async (req, res) => {
       return;
     }
 
-    // Auto-detect secure: true jika port 465, false untuk 587/25/2525
     const useSecure = smtpPort === 465;
 
     const transporter = nodemailer.createTransport({
@@ -110,19 +118,24 @@ router.post("/send-email", async (req, res) => {
     });
 
     const trackingId = randomUUID();
-    const htmlWithPixel = html ? injectTrackingPixel(html, trackingId) : undefined;
+
+    // Inject pixel + rewrite links for tracking
+    let htmlTracked = html || "";
+    if (htmlTracked) {
+      htmlTracked = rewriteLinks(htmlTracked, trackingId);
+      htmlTracked = injectTrackingPixel(htmlTracked, trackingId);
+    }
 
     await transporter.sendMail({
       from: `"${fromName}" <${smtpUser}>`,
       to,
       subject: subject || "Tanpa Subjek",
       text: text || "",
-      html: htmlWithPixel || html || "",
+      html: htmlTracked || html || "",
     });
 
     logger.info({ to, host: smtpHost }, "Email sent via /api/send-email");
 
-    // Simpan ke riwayat
     try {
       await db.insert(emailLogsTable).values({
         to: to || "",
@@ -133,10 +146,11 @@ router.post("/send-email", async (req, res) => {
         senderName: fromName || null,
         trackingId,
         openCount: 0,
+        clickCount: 0,
         seenByAdmin: false,
       });
     } catch (_dbErr) {
-      // Log tapi jangan gagalkan response
+      // jangan gagalkan response
     }
 
     res.setHeader("Content-Type", "application/json");
@@ -167,8 +181,6 @@ router.post("/send-email", async (req, res) => {
 
     res.setHeader("Content-Type", "application/json");
     res.status(500).json({ error: error.message, stack: error.stack });
-  } finally {
-    // transporter already closed in send path
   }
 });
 

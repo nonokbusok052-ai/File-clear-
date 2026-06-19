@@ -14,6 +14,7 @@ export const emailLogsTable = pgTable("email_logs", {
   trackingId: text("tracking_id").unique(),
   openedAt: timestamp("opened_at"),
   openCount: integer("open_count").notNull().default(0),
+  clickCount: integer("click_count").notNull().default(0),
   seenByAdmin: boolean("seen_by_admin").notNull().default(false),
 });
 
