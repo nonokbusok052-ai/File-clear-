@@ -23,13 +23,24 @@ router.get("/track/:trackingId.gif", async (req, res) => {
 
   try {
     const rows = await db
-      .select({ id: emailLogsTable.id, openCount: emailLogsTable.openCount })
+      .select({ id: emailLogsTable.id, openCount: emailLogsTable.openCount, openedAt: emailLogsTable.openedAt })
       .from(emailLogsTable)
       .where(eq(emailLogsTable.trackingId, trackingId))
       .limit(1);
 
     if (rows.length > 0) {
-      const isFirstOpen = rows[0].openCount === 0;
+      const row = rows[0];
+      const isFirstOpen = row.openCount === 0;
+
+      // Deduplikasi: abaikan jika sudah ada open dalam 60 detik terakhir
+      // (mencegah Gmail image proxy menghitung berkali-kali sekaligus)
+      const lastOpen = row.openedAt ? new Date(row.openedAt).getTime() : 0;
+      const secondsSinceLast = (Date.now() - lastOpen) / 1000;
+      if (!isFirstOpen && secondsSinceLast < 60) {
+        logger.info({ trackingId, secondsSinceLast }, "Pixel duplicate ignored (within 60s)");
+        return;
+      }
+
       await db
         .update(emailLogsTable)
         .set({

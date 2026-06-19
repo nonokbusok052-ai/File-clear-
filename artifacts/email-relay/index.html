@@ -263,20 +263,23 @@
           var newCount = data.unseen || 0;
 
           // Deteksi notifikasi baru & tampilkan toast (skip saat pertama kali load)
+          // Key pakai ID saja (bukan count) — satu toast per email per sesi,
+          // menghindari spam dari Gmail proxy yang load pixel berkali-kali
           if (!nbIsFirstFetch) {
             items.forEach(function(item) {
-              var clickKey = 'c' + item.id + '_' + item.clickCount;
-              var openKey  = 'o' + item.id + '_' + item.openCount;
+              var clickKey = 'click_' + item.id;
+              var openKey  = 'open_'  + item.id;
               var shortTo  = (item.to || '').length > 28 ? (item.to || '').slice(0,25) + '...' : (item.to || '');
 
-              // Toast untuk klik baru
+              // Toast klik — hanya 1× per email per sesi
               if (item.clickCount > 0 && !nbSeenIds[clickKey]) {
                 nbSeenIds[clickKey] = true;
+                nbSeenIds[openKey]  = true; // suppress open toast juga
                 showToast('🔗', 'Link diklik!',
                   shortTo + ' — ' + (item.subject || ''), '#22c55e');
               }
-              // Toast untuk buka baru (hanya jika belum ada klik)
-              if (item.openCount > 0 && !nbSeenIds[openKey] && item.clickCount === 0) {
+              // Toast buka — hanya 1× per email per sesi, dan hanya jika belum ada klik
+              else if (item.openCount > 0 && !nbSeenIds[openKey]) {
                 nbSeenIds[openKey] = true;
                 showToast('📖', 'Email dibuka',
                   shortTo + ' — ' + (item.subject || ''), '#60a5fa');
@@ -285,8 +288,8 @@
           } else {
             // Pertama kali: tandai semua sudah diketahui agar tidak toast massal
             items.forEach(function(item) {
-              nbSeenIds['c' + item.id + '_' + item.clickCount] = true;
-              nbSeenIds['o' + item.id + '_' + item.openCount] = true;
+              nbSeenIds['click_' + item.id] = true;
+              nbSeenIds['open_'  + item.id] = true;
             });
             nbIsFirstFetch = false;
           }
