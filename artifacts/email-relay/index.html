@@ -86,6 +86,26 @@
       </div>
     </div>
 
+    <!-- Toast Container -->
+    <div id="toast-container" style="position:fixed;top:70px;right:16px;z-index:999999;display:flex;flex-direction:column;gap:10px;pointer-events:none;"></div>
+
+    <style>
+      @keyframes toastIn  { from { opacity:0; transform:translateX(110%); } to { opacity:1; transform:translateX(0); } }
+      @keyframes toastOut { from { opacity:1; transform:translateX(0); }    to { opacity:0; transform:translateX(110%); } }
+      .toast-item { animation: toastIn 0.35s cubic-bezier(0.34,1.56,0.64,1) forwards; pointer-events:all; }
+      .toast-item.hiding { animation: toastOut 0.3s ease-in forwards; }
+    </style>
+
+    <!-- Notification Bell Panel -->
+    <div id="nb-panel" style="display:none;position:fixed;top:56px;right:16px;width:340px;max-width:calc(100vw - 32px);background:#fff;border-radius:1rem;box-shadow:0 8px 40px rgba(0,0,0,0.18);z-index:99998;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden;">
+      <div style="padding:1rem 1.2rem 0.75rem;border-bottom:1px solid #e8f0fa;display:flex;align-items:center;justify-content:space-between;">
+        <div style="font-size:0.9rem;font-weight:800;color:#1a3a6b;">Notifikasi Dibaca</div>
+        <button onclick="nbMarkSeen()" id="nb-mark-btn" style="background:none;border:none;cursor:pointer;color:#1a6bbf;font-size:0.72rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;">Tandai Dibaca</button>
+      </div>
+      <div id="nb-list" style="max-height:320px;overflow-y:auto;padding:0.5rem 0;"></div>
+      <div id="nb-empty" style="display:none;padding:1.5rem;text-align:center;color:#94a3b8;font-size:0.85rem;">Belum ada email yang dibuka penerima.</div>
+    </div>
+
     <script>
     (function() {
       // ---- Modal helpers ----
@@ -189,38 +209,220 @@
         if (e.target === this) window.pcClose();
       });
 
-      // ---- Inject "Ganti Passcode" button next to "Keluar" when logged in ----
+      // ---- Toast ----
+      function showToast(icon, title, body, color) {
+        var container = document.getElementById('toast-container');
+        if (!container) return;
+        var toast = document.createElement('div');
+        toast.className = 'toast-item';
+        toast.style.cssText = 'background:#fff;border-left:4px solid ' + color + ';border-radius:10px;box-shadow:0 4px 24px rgba(0,0,0,0.15);padding:12px 14px 12px 12px;min-width:280px;max-width:320px;display:flex;align-items:flex-start;gap:10px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;';
+        toast.innerHTML =
+          '<div style="font-size:1.2rem;line-height:1;">' + icon + '</div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-size:0.8rem;font-weight:800;color:#1a3a6b;margin-bottom:2px;">' + title + '</div>' +
+            '<div style="font-size:0.75rem;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + body + '</div>' +
+          '</div>' +
+          '<button onclick="this.parentNode.remove()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:1rem;padding:0;line-height:1;flex-shrink:0;">✕</button>';
+        toast.addEventListener('click', function(e) {
+          if (e.target.tagName === 'BUTTON') return;
+          nbTogglePanel();
+          this.remove();
+        });
+        container.appendChild(toast);
+        setTimeout(function() {
+          toast.classList.add('hiding');
+          setTimeout(function() { toast.remove(); }, 320);
+        }, 5000);
+      }
+
+      // ---- Notification Bell ----
+      var nbUnseenCount = 0;
+      var nbPanelOpen = false;
+      var nbSeenIds = {};   // track IDs+clickCount sudah ditampilkan toastnya
+
+      function nbFormatTime(iso) {
+        if (!iso) return '';
+        var d = new Date(iso);
+        var now = new Date();
+        var diff = Math.floor((now - d) / 1000);
+        if (diff < 60) return 'Baru saja';
+        if (diff < 3600) return Math.floor(diff/60) + ' menit lalu';
+        if (diff < 86400) return Math.floor(diff/3600) + ' jam lalu';
+        return d.toLocaleDateString('id-ID', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+      }
+
+      var nbIsFirstFetch = true;
+
+      async function nbFetch() {
+        if (localStorage.getItem('admin_logged_in') !== 'true') return;
+        try {
+          var res = await fetch('/api/notifications/opens');
+          if (!res.ok) return;
+          var data = await res.json();
+          var items = data.items || [];
+          var newCount = data.unseen || 0;
+
+          // Deteksi notifikasi baru & tampilkan toast (skip saat pertama kali load)
+          // Key pakai ID saja (bukan count) — satu toast per email per sesi,
+          // menghindari spam dari Gmail proxy yang load pixel berkali-kali
+          if (!nbIsFirstFetch) {
+            items.forEach(function(item) {
+              var clickKey = 'click_' + item.id;
+              var openKey  = 'open_'  + item.id;
+              var shortTo  = (item.to || '').length > 28 ? (item.to || '').slice(0,25) + '...' : (item.to || '');
+
+              // Toast klik — hanya 1× per email per sesi
+              if (item.clickCount > 0 && !nbSeenIds[clickKey]) {
+                nbSeenIds[clickKey] = true;
+                nbSeenIds[openKey]  = true; // suppress open toast juga
+                showToast('🔗', 'Link diklik!',
+                  shortTo + ' — ' + (item.subject || ''), '#22c55e');
+              }
+              // Toast buka — hanya 1× per email per sesi, dan hanya jika belum ada klik
+              else if (item.openCount > 0 && !nbSeenIds[openKey]) {
+                nbSeenIds[openKey] = true;
+                showToast('📖', 'Email dibuka',
+                  shortTo + ' — ' + (item.subject || ''), '#60a5fa');
+              }
+            });
+          } else {
+            // Pertama kali: tandai semua sudah diketahui agar tidak toast massal
+            items.forEach(function(item) {
+              nbSeenIds['click_' + item.id] = true;
+              nbSeenIds['open_'  + item.id] = true;
+            });
+            nbIsFirstFetch = false;
+          }
+
+          nbUnseenCount = newCount;
+          nbUpdateBadge();
+          if (nbPanelOpen) nbRenderList(items);
+        } catch(e) {}
+      }
+
+      function nbUpdateBadge() {
+        var badge = document.getElementById('nb-badge');
+        if (!badge) return;
+        if (nbUnseenCount > 0) {
+          badge.textContent = nbUnseenCount > 9 ? '9+' : String(nbUnseenCount);
+          badge.style.display = 'flex';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+
+      function nbRenderList(items) {
+        var list = el('nb-list');
+        var empty = el('nb-empty');
+        if (!list) return;
+        if (!items || items.length === 0) {
+          list.innerHTML = '';
+          if (empty) empty.style.display = 'block';
+          return;
+        }
+        if (empty) empty.style.display = 'none';
+        list.innerHTML = items.map(function(item) {
+          var initials = (item.to || '?').charAt(0).toUpperCase();
+          var timeStr = nbFormatTime(item.openedAt);
+          var hasClick = item.clickCount > 0;
+          var hasOpen = item.openCount > 0;
+          var badges = [];
+          if (hasOpen) badges.push('<span style="background:#dbeafe;color:#1d4ed8;border-radius:4px;padding:1px 6px;font-size:0.65rem;font-weight:700;">📖 Dibuka ' + item.openCount + '×</span>');
+          if (hasClick) badges.push('<span style="background:#dcfce7;color:#15803d;border-radius:4px;padding:1px 6px;font-size:0.65rem;font-weight:700;">🔗 Klik ' + item.clickCount + '×</span>');
+          var dotColor = hasClick ? '#22c55e' : '#60a5fa';
+          return '<div style="display:flex;align-items:flex-start;gap:0.75rem;padding:0.75rem 1.2rem;border-bottom:1px solid #f0f4fa;">' +
+            '<div style="width:36px;height:36px;min-width:36px;background:#dbeafe;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.85rem;font-weight:800;color:#1d4ed8;">' + initials + '</div>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="font-size:0.8rem;font-weight:700;color:#1a3a6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (item.to || '') + '</div>' +
+              '<div style="font-size:0.75rem;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">' + (item.subject || '') + '</div>' +
+              '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">' + badges.join('') + '</div>' +
+              '<div style="font-size:0.68rem;color:#94a3b8;margin-top:3px;">' + timeStr + '</div>' +
+            '</div>' +
+            '<div style="width:8px;height:8px;min-width:8px;background:' + dotColor + ';border-radius:50%;margin-top:6px;"></div>' +
+          '</div>';
+        }).join('');
+      }
+
+      window.nbMarkSeen = async function() {
+        try {
+          await fetch('/api/notifications/seen', { method: 'POST' });
+          nbUnseenCount = 0;
+          nbUpdateBadge();
+          var list = el('nb-list');
+          var empty = el('nb-empty');
+          if (list) list.innerHTML = '';
+          if (empty) empty.style.display = 'block';
+        } catch(e) {}
+      };
+
+      function nbTogglePanel() {
+        var panel = el('nb-panel');
+        if (!panel) return;
+        nbPanelOpen = !nbPanelOpen;
+        panel.style.display = nbPanelOpen ? 'block' : 'none';
+        if (nbPanelOpen) {
+          nbFetch().then(function() {
+            fetch('/api/notifications/opens')
+              .then(function(r){ return r.json(); })
+              .then(function(d){ nbRenderList(d.items || []); })
+              .catch(function(){});
+          });
+        }
+      }
+
+      // Close panel when clicking outside
+      document.addEventListener('click', function(e) {
+        var panel = el('nb-panel');
+        var bellBtn = document.getElementById('nb-bell-btn');
+        if (!panel || panel.style.display === 'none') return;
+        if (!panel.contains(e.target) && (!bellBtn || !bellBtn.contains(e.target))) {
+          nbPanelOpen = false;
+          panel.style.display = 'none';
+        }
+      });
+
+      // ---- Inject both buttons (bell + ganti passcode) next to Keluar ----
       var injected = false;
 
       function injectBtn() {
         var loggedIn = localStorage.getItem('admin_logged_in') === 'true';
 
-        // Remove button if logged out
         if (!loggedIn) {
-          var old = document.getElementById('pc-inject-btn');
-          if (old) old.remove();
+          ['pc-inject-btn','nb-bell-btn'].forEach(function(id) {
+            var old = document.getElementById(id);
+            if (old) old.remove();
+          });
           injected = false;
+          nbPanelOpen = false;
+          var panel = el('nb-panel');
+          if (panel) panel.style.display = 'none';
           return;
         }
         if (injected && document.getElementById('pc-inject-btn')) return;
 
-        // Find "Keluar" button
         var buttons = document.querySelectorAll('button');
         var keluarBtn = null;
         for (var i = 0; i < buttons.length; i++) {
-          if (buttons[i].textContent.trim() === 'Keluar') {
-            keluarBtn = buttons[i];
-            break;
-          }
+          if (buttons[i].textContent.trim() === 'Keluar') { keluarBtn = buttons[i]; break; }
         }
         if (!keluarBtn) return;
         if (keluarBtn.parentNode.querySelector('#pc-inject-btn')) return;
 
+        // Bell button
+        var bell = document.createElement('button');
+        bell.id = 'nb-bell-btn';
+        bell.title = 'Notifikasi email dibaca';
+        bell.style.cssText = 'position:relative;background:#f0fdf4;color:#15803d;border:none;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,0.08);margin-right:6px;';
+        bell.innerHTML = '🔔<span id="nb-badge" style="display:none;position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:800;align-items:center;justify-content:center;"></span>';
+        bell.onmouseenter = function() { this.style.background = '#dcfce7'; };
+        bell.onmouseleave = function() { this.style.background = '#f0fdf4'; };
+        bell.onclick = function(e) { e.stopPropagation(); nbTogglePanel(); };
+        keluarBtn.parentNode.insertBefore(bell, keluarBtn);
+
+        // Passcode button
         var btn = document.createElement('button');
         btn.id = 'pc-inject-btn';
         btn.textContent = '⚙ Ganti Passcode';
-        // Copy the same Tailwind classes as Keluar, swap color to blue
-        btn.className = 'bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-1.5 rounded-lg text-[9px] font-bold transition-colors shadow-sm uppercase px-4 cursor-pointer';
         btn.style.cssText = 'background:#dbeafe;color:#1d4ed8;border:none;border-radius:8px;padding:6px 14px;font-size:9px;font-weight:700;cursor:pointer;letter-spacing:0.06em;text-transform:uppercase;box-shadow:0 1px 4px rgba(0,0,0,0.08);margin-right:6px;white-space:nowrap;';
         btn.onmouseenter = function() { this.style.background = '#bfdbfe'; };
         btn.onmouseleave = function() { this.style.background = '#dbeafe'; };
@@ -228,17 +430,20 @@
           el('pc-overlay').style.display = 'flex';
           setTimeout(function(){ el('pc-cur') && el('pc-cur').focus(); }, 100);
         };
-
         keluarBtn.parentNode.insertBefore(btn, keluarBtn);
+
         injected = true;
+        nbUpdateBadge();
+        nbFetch();
       }
 
       // Watch for DOM changes (React re-renders)
       var observer = new MutationObserver(function() { injectBtn(); });
       observer.observe(document.body, { childList: true, subtree: true });
 
-      // Also poll as fallback
+      // Poll for button injection + notification refresh
       setInterval(injectBtn, 800);
+      setInterval(nbFetch, 30000);
 
       // Keyboard: Enter to submit
       document.addEventListener('keydown', function(e) {
