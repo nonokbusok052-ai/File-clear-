@@ -89,6 +89,49 @@ export interface EmailLog {
   smtpHost: string;
   /** @nullable */
   senderName?: string | null;
+  openCount: number;
+  clickCount: number;
+  /** @nullable */
+  openedAt?: string | null;
+}
+
+export interface ClickLogItem {
+  id: number;
+  originalUrl: string;
+  clickedAt: string;
+  /** @nullable */
+  userAgent?: string | null;
+  /** @nullable */
+  ip?: string | null;
+}
+
+export type EmailDetailStatus = typeof EmailDetailStatus[keyof typeof EmailDetailStatus];
+
+
+export const EmailDetailStatus = {
+  success: 'success',
+  failed: 'failed',
+} as const;
+
+export interface EmailDetail {
+  id: number;
+  to: string;
+  subject: string;
+  status: EmailDetailStatus;
+  /** @nullable */
+  error?: string | null;
+  sentAt: string;
+  smtpHost: string;
+  /** @nullable */
+  senderName?: string | null;
+  /** @nullable */
+  trackingId?: string | null;
+  /** @nullable */
+  openedAt?: string | null;
+  openCount: number;
+  clickCount: number;
+  seenByAdmin: boolean;
+  clicks: ClickLogItem[];
 }
 
 export interface NotificationItem {

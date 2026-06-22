@@ -103,6 +103,44 @@ paths:
                 items:
                   $ref: "#/components/schemas/EmailLog"
 
+  /email/{id}/detail:
+    get:
+      operationId: getEmailDetail
+      tags: [email]
+      summary: Get tracking detail for a specific email
+      description: Returns full tracking info including open count and click history for a single email
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Email detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailDetail"
+        "400":
+          description: Invalid ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /notifications/opens:
     get:
       operationId: getNotificationOpens
@@ -271,6 +309,8 @@ components:
         - status
         - sentAt
         - smtpHost
+        - openCount
+        - clickCount
       properties:
         id:
           type: integer
@@ -290,6 +330,80 @@ components:
           type: string
         senderName:
           type: ["string", "null"]
+        openCount:
+          type: integer
+        clickCount:
+          type: integer
+        openedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    ClickLogItem:
+      type: object
+      required:
+        - id
+        - originalUrl
+        - clickedAt
+      properties:
+        id:
+          type: integer
+        originalUrl:
+          type: string
+        clickedAt:
+          type: string
+          format: date-time
+        userAgent:
+          type: ["string", "null"]
+        ip:
+          type: ["string", "null"]
+
+    EmailDetail:
+      type: object
+      required:
+        - id
+        - to
+        - subject
+        - status
+        - sentAt
+        - smtpHost
+        - openCount
+        - clickCount
+        - seenByAdmin
+        - clicks
+      properties:
+        id:
+          type: integer
+        to:
+          type: string
+        subject:
+          type: string
+        status:
+          type: string
+          enum: [success, failed]
+        error:
+          type: ["string", "null"]
+        sentAt:
+          type: string
+          format: date-time
+        smtpHost:
+          type: string
+        senderName:
+          type: ["string", "null"]
+        trackingId:
+          type: ["string", "null"]
+        openedAt:
+          type: ["string", "null"]
+          format: date-time
+        openCount:
+          type: integer
+        clickCount:
+          type: integer
+        seenByAdmin:
+          type: boolean
+        clicks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClickLogItem"
 
     NotificationItem:
       type: object

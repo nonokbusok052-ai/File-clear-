@@ -75,9 +75,44 @@ export const GetEmailHistoryResponseItem = zod.object({
   "error": zod.string().nullish(),
   "sentAt": zod.coerce.date(),
   "smtpHost": zod.string(),
-  "senderName": zod.string().nullish()
+  "senderName": zod.string().nullish(),
+  "openCount": zod.number(),
+  "clickCount": zod.number(),
+  "openedAt": zod.coerce.date().nullish()
 })
 export const GetEmailHistoryResponse = zod.array(GetEmailHistoryResponseItem)
+
+
+/**
+ * Returns full tracking info including open count and click history for a single email
+ * @summary Get tracking detail for a specific email
+ */
+export const GetEmailDetailParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetEmailDetailResponse = zod.object({
+  "id": zod.number(),
+  "to": zod.string(),
+  "subject": zod.string(),
+  "status": zod.enum(['success', 'failed']),
+  "error": zod.string().nullish(),
+  "sentAt": zod.coerce.date(),
+  "smtpHost": zod.string(),
+  "senderName": zod.string().nullish(),
+  "trackingId": zod.string().nullish(),
+  "openedAt": zod.coerce.date().nullish(),
+  "openCount": zod.number(),
+  "clickCount": zod.number(),
+  "seenByAdmin": zod.boolean(),
+  "clicks": zod.array(zod.object({
+  "id": zod.number(),
+  "originalUrl": zod.string(),
+  "clickedAt": zod.coerce.date(),
+  "userAgent": zod.string().nullish(),
+  "ip": zod.string().nullish()
+}))
+})
 
 
 /**

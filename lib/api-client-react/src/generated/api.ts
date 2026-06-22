@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  EmailDetail,
   EmailLog,
   EmailSendInput,
   EmailSendResult,
@@ -332,6 +333,84 @@ export function useGetEmailHistory<TData = Awaited<ReturnType<typeof getEmailHis
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetEmailHistoryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetEmailDetailUrl = (id: number,) => {
+
+
+
+
+  return `/api/email/${id}/detail`
+}
+
+/**
+ * Returns full tracking info including open count and click history for a single email
+ * @summary Get tracking detail for a specific email
+ */
+export const getEmailDetail = async (id: number, options?: RequestInit): Promise<EmailDetail> => {
+
+  return customFetch<EmailDetail>(getGetEmailDetailUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEmailDetailQueryKey = (id: number,) => {
+    return [
+    `/api/email/${id}/detail`
+    ] as const;
+    }
+
+
+export const getGetEmailDetailQueryOptions = <TData = Awaited<ReturnType<typeof getEmailDetail>>, TError = ErrorType<ErrorResponse>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getEmailDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEmailDetailQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEmailDetail>>> = ({ signal }) => getEmailDetail(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEmailDetail>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetEmailDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getEmailDetail>>>
+export type GetEmailDetailQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get tracking detail for a specific email
+ */
+
+export function useGetEmailDetail<TData = Awaited<ReturnType<typeof getEmailDetail>>, TError = ErrorType<ErrorResponse>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getEmailDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetEmailDetailQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

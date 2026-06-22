@@ -110,6 +110,9 @@ router.get("/email/history", async (req, res) => {
       sentAt: log.sentAt.toISOString(),
       smtpHost: log.smtpHost,
       senderName: log.senderName,
+      openCount: log.openCount,
+      clickCount: log.clickCount,
+      openedAt: log.openedAt ? log.openedAt.toISOString() : null,
     })));
   } catch (err) {
     logger.error({ err }, "Failed to fetch email history");

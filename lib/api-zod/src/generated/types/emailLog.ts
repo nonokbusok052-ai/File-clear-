@@ -18,4 +18,8 @@ export interface EmailLog {
   smtpHost: string;
   /** @nullable */
   senderName?: string | null;
+  openCount: number;
+  clickCount: number;
+  /** @nullable */
+  openedAt?: Date | null;
 }
