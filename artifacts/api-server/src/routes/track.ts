@@ -11,36 +11,10 @@ const PIXEL = Buffer.from(
   "base64"
 );
 
-// User-agent yang dikenal sebagai bot/proxy email — jangan dihitung sebagai open
-const BOT_UA_PATTERNS = [
-  /googleimageproxy/i,
-  /googlebot/i,
-  /google image proxy/i,
-  /yahoo.*mail/i,
-  /yahoo\.fetch/i,
-  /outbound\.mailchimp/i,
-  /preview\.mail\./i,
-  /mail\.ru/i,
-  /Apple-Mail/i,
-  /icloud.*mail/i,
-  /Microsoft.*Exchange/i,
-  /outlook\.com/i,
-  /Barracuda/i,
-  /SpamAssassin/i,
-  /Proofpoint/i,
-  /Mimecast/i,
-  /java\/[0-9]/i,
-  /python-requests/i,
-  /curl\//i,
-  /wget\//i,
-];
-
-function isBotUserAgent(ua: string): boolean {
-  if (!ua) return false;
-  return BOT_UA_PATTERNS.some((pattern) => pattern.test(ua));
-}
-
 // Tracking pixel — email open
+// Logika dua tahap:
+//   Akses ke-1 → simpan sebagai scan robot (botScanAt), TIDAK hitung sebagai open
+//   Akses ke-2+ → pasti manusia asli → hitung sebagai open, munculkan notifikasi
 router.get("/track/:trackingId.gif", async (req, res) => {
   const { trackingId } = req.params;
 
@@ -52,19 +26,13 @@ router.get("/track/:trackingId.gif", async (req, res) => {
 
   const userAgent = req.headers["user-agent"] || "";
 
-  // Abaikan bot/proxy email yang dikenal
-  if (isBotUserAgent(userAgent)) {
-    logger.info({ trackingId, userAgent }, "Pixel ignored — bot/proxy user-agent");
-    return;
-  }
-
   try {
     const rows = await db
       .select({
         id: emailLogsTable.id,
         openCount: emailLogsTable.openCount,
         openedAt: emailLogsTable.openedAt,
-        sentAt: emailLogsTable.sentAt,
+        botScanAt: emailLogsTable.botScanAt,
       })
       .from(emailLogsTable)
       .where(eq(emailLogsTable.trackingId, trackingId))
@@ -73,24 +41,40 @@ router.get("/track/:trackingId.gif", async (req, res) => {
     if (rows.length === 0) return;
 
     const row = rows[0];
-    const isFirstOpen = row.openCount === 0;
-    const now = Date.now();
+    const now = new Date();
 
-    // Abaikan jika email baru saja dikirim (< 60 detik) — kemungkinan besar
-    // ini adalah mail server atau spam scanner yang sedang memvalidasi email,
-    // bukan penerima yang benar-benar membukanya
-    if (isFirstOpen) {
-      const secondsSinceSent = (now - new Date(row.sentAt).getTime()) / 1000;
-      if (secondsSinceSent < 60) {
-        logger.info({ trackingId, secondsSinceSent, userAgent }, "Pixel ignored — terlalu cepat setelah kirim (kemungkinan scanner)");
-        return;
-      }
+    // Belum pernah diakses sama sekali → ini akses PERTAMA (robot scan)
+    // Simpan waktu scan robot, jangan hitung sebagai open
+    if (!row.botScanAt && row.openCount === 0) {
+      await db
+        .update(emailLogsTable)
+        .set({ botScanAt: now })
+        .where(eq(emailLogsTable.trackingId, trackingId));
+
+      logger.info({ trackingId, userAgent }, "Pixel akses ke-1 → disimpan sebagai scan robot, belum notifikasi");
+      return;
     }
 
-    // Deduplikasi: abaikan jika sudah ada open dalam 60 detik terakhir
+    // Sudah ada botScanAt tapi openCount masih 0 → ini akses KEDUA (manusia asli)
+    if (row.botScanAt && row.openCount === 0) {
+      await db
+        .update(emailLogsTable)
+        .set({
+          openCount: sql`${emailLogsTable.openCount} + 1`,
+          openedAt: now,
+          seenByAdmin: false,
+        })
+        .where(eq(emailLogsTable.trackingId, trackingId));
+
+      logger.info({ trackingId, userAgent }, "Pixel akses ke-2 → dihitung sebagai open manusia, notifikasi dikirim");
+      return;
+    }
+
+    // openCount sudah > 0 (sudah pernah open sebelumnya) → hitung open berikutnya
+    // tapi deduplikasi: abaikan jika dalam 60 detik terakhir
     const lastOpen = row.openedAt ? new Date(row.openedAt).getTime() : 0;
-    const secondsSinceLast = (now - lastOpen) / 1000;
-    if (!isFirstOpen && secondsSinceLast < 60) {
+    const secondsSinceLast = (Date.now() - lastOpen) / 1000;
+    if (secondsSinceLast < 60) {
       logger.info({ trackingId, secondsSinceLast }, "Pixel duplikat diabaikan (dalam 60 detik)");
       return;
     }
@@ -99,12 +83,11 @@ router.get("/track/:trackingId.gif", async (req, res) => {
       .update(emailLogsTable)
       .set({
         openCount: sql`${emailLogsTable.openCount} + 1`,
-        openedAt: isFirstOpen ? new Date() : undefined,
         seenByAdmin: false,
       })
       .where(eq(emailLogsTable.trackingId, trackingId));
 
-    logger.info({ trackingId, firstOpen: isFirstOpen, userAgent }, "Email dibuka via pixel (terverifikasi manusia)");
+    logger.info({ trackingId, userAgent }, "Pixel open tambahan dicatat");
   } catch (err) {
     logger.error({ err }, "Failed to record email open");
   }
