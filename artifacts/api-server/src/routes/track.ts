@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db, emailLogsTable, emailClickLogsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { emitNewOpen } from "../lib/notificationBus";
 
 const router = Router();
 
@@ -57,6 +58,19 @@ router.get("/track/:trackingId.gif", async (req, res) => {
 
     // Sudah ada botScanAt tapi openCount masih 0 → ini akses KEDUA (manusia asli)
     if (row.botScanAt && row.openCount === 0) {
+      // Ambil data lengkap untuk notifikasi
+      const fullRows = await db
+        .select({
+          id: emailLogsTable.id,
+          to: emailLogsTable.to,
+          subject: emailLogsTable.subject,
+          sentAt: emailLogsTable.sentAt,
+          clickCount: emailLogsTable.clickCount,
+        })
+        .from(emailLogsTable)
+        .where(eq(emailLogsTable.trackingId, trackingId))
+        .limit(1);
+
       await db
         .update(emailLogsTable)
         .set({
@@ -66,7 +80,21 @@ router.get("/track/:trackingId.gif", async (req, res) => {
         })
         .where(eq(emailLogsTable.trackingId, trackingId));
 
-      logger.info({ trackingId, userAgent }, "Pixel akses ke-2 → dihitung sebagai open manusia, notifikasi dikirim");
+      // Kirim notifikasi real-time ke semua browser yang terhubung
+      if (fullRows.length > 0) {
+        const r = fullRows[0];
+        emitNewOpen({
+          id: r.id,
+          to: r.to,
+          subject: r.subject,
+          openedAt: now.toISOString(),
+          openCount: 1,
+          clickCount: r.clickCount,
+          sentAt: r.sentAt.toISOString(),
+        });
+      }
+
+      logger.info({ trackingId, userAgent }, "Pixel akses ke-2 → dihitung sebagai open manusia, notifikasi real-time dikirim");
       return;
     }
 

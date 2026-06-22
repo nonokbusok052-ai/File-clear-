@@ -1,28 +1,83 @@
 import { Link, useLocation } from "wouter";
 import { Mail, History, Terminal, Bell, Eye, MousePointerClick } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useGetNotificationOpens, useMarkNotificationsSeen } from "@workspace/api-client-react";
 import { format } from "date-fns";
+
+interface NotifItem {
+  id: number;
+  to: string;
+  subject: string;
+  openedAt: string | null;
+  openCount: number;
+  clickCount: number;
+  sentAt: string;
+  seenByAdmin: boolean;
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
+  const [realtimeItems, setRealtimeItems] = useState<NotifItem[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { data: notifData, refetch } = useGetNotificationOpens({
-    query: { refetchInterval: 15000 },
-  });
+  // Fetch notifikasi awal dari server (untuk load pertama dan setelah mark seen)
+  const { data: notifData, refetch } = useGetNotificationOpens();
   const markSeen = useMarkNotificationsSeen();
 
-  const unseen = notifData?.unseen ?? 0;
-  const items = notifData?.items ?? [];
+  // Gabungkan data server + real-time (hindari duplikat berdasarkan id)
+  const allItems: NotifItem[] = (() => {
+    const serverItems = (notifData?.items ?? []) as NotifItem[];
+    const merged = [...realtimeItems];
+    for (const s of serverItems) {
+      if (!merged.find((m) => m.id === s.id)) merged.push(s);
+    }
+    return merged.sort((a, b) => new Date(b.openedAt ?? b.sentAt).getTime() - new Date(a.openedAt ?? a.sentAt).getTime());
+  })();
+
+  const unseen = allItems.filter((i) => !i.seenByAdmin).length;
+
+  // SSE — koneksi real-time ke server
+  const sseRef = useRef<EventSource | null>(null);
+
+  const connectSSE = useCallback(() => {
+    if (sseRef.current) sseRef.current.close();
+
+    const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+    const es = new EventSource(`${base}/api/notifications/stream`);
+
+    es.addEventListener("new_open", (e) => {
+      try {
+        const item = JSON.parse((e as MessageEvent).data) as NotifItem;
+        setRealtimeItems((prev) => {
+          if (prev.find((p) => p.id === item.id)) return prev;
+          return [{ ...item, seenByAdmin: false }, ...prev];
+        });
+      } catch {
+        // abaikan
+      }
+    });
+
+    es.onerror = () => {
+      // Reconnect otomatis setelah 3 detik jika koneksi terputus
+      es.close();
+      setTimeout(connectSSE, 3000);
+    };
+
+    sseRef.current = es;
+  }, []);
+
+  useEffect(() => {
+    connectSSE();
+    return () => sseRef.current?.close();
+  }, [connectSSE]);
 
   // Force dark mode
   useEffect(() => {
     document.documentElement.classList.add("dark");
   }, []);
 
-  // Close dropdown on outside click
+  // Tutup dropdown saat klik di luar
   useEffect(() => {
     function handler(e: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -34,9 +89,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   function handleBellClick() {
+    const wasOpen = open;
     setOpen((v) => !v);
-    if (!open && unseen > 0) {
-      markSeen.mutate(undefined, { onSuccess: () => refetch() });
+    if (!wasOpen && unseen > 0) {
+      // Tandai semua seen di server dan update local state
+      markSeen.mutate(undefined, {
+        onSuccess: () => {
+          setRealtimeItems((prev) => prev.map((i) => ({ ...i, seenByAdmin: true })));
+          refetch();
+        },
+      });
     }
   }
 
@@ -57,7 +119,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               <Bell className="w-4 h-4 text-muted-foreground" />
               {unseen > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center leading-none">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center leading-none animate-pulse">
                   {unseen > 99 ? "99+" : unseen}
                 </span>
               )}
@@ -68,16 +130,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <div className="absolute right-0 top-10 w-80 bg-popover border border-border rounded-lg shadow-xl z-50 overflow-hidden">
                 <div className="px-4 py-3 border-b border-border">
                   <p className="text-sm font-semibold">Notifikasi Tracking</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Email yang dibuka atau diklik penerima</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Email yang dibuka penerima (real-time)</p>
                 </div>
                 <div className="max-h-72 overflow-y-auto">
-                  {items.length === 0 ? (
+                  {allItems.length === 0 ? (
                     <div className="px-4 py-6 text-center text-muted-foreground text-sm">
                       Belum ada notifikasi
                     </div>
                   ) : (
-                    items.map((item) => (
-                      <div key={item.id} className="px-4 py-3 border-b border-border last:border-0 hover:bg-secondary/50 transition-colors">
+                    allItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className={`px-4 py-3 border-b border-border last:border-0 transition-colors ${!item.seenByAdmin ? "bg-primary/5" : "hover:bg-secondary/50"}`}
+                      >
+                        {!item.seenByAdmin && (
+                          <div className="flex items-center gap-1 mb-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
+                            <span className="text-[10px] text-primary font-semibold uppercase tracking-wide">Baru</span>
+                          </div>
+                        )}
                         <p className="text-xs font-medium truncate">{item.subject}</p>
                         <p className="text-xs text-muted-foreground truncate mt-0.5">{item.to}</p>
                         <div className="flex items-center gap-3 mt-1.5">

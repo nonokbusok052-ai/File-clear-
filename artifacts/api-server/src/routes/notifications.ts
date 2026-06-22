@@ -2,8 +2,34 @@ import { Router } from "express";
 import { db, emailLogsTable } from "@workspace/db";
 import { eq, and, sql, desc } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { onNewOpen } from "../lib/notificationBus";
 
 const router = Router();
+
+// GET /api/notifications/stream — SSE real-time push
+router.get("/notifications/stream", (req, res) => {
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.flushHeaders();
+
+  // Kirim heartbeat setiap 25 detik agar koneksi tidak terputus
+  const heartbeat = setInterval(() => {
+    res.write(": heartbeat\n\n");
+  }, 25000);
+
+  // Daftarkan listener — kirim event ke browser saat ada open baru
+  const unsubscribe = onNewOpen((payload) => {
+    res.write(`event: new_open\ndata: ${JSON.stringify(payload)}\n\n`);
+  });
+
+  // Bersihkan saat client disconnect
+  req.on("close", () => {
+    clearInterval(heartbeat);
+    unsubscribe();
+  });
+});
 
 // GET /api/notifications/opens — email dibuka atau diklik, belum dilihat admin
 router.get("/notifications/opens", async (_req, res) => {
