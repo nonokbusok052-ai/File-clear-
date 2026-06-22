@@ -1,8 +1,11 @@
-import { useGetEmailDetail } from "@workspace/api-client-react";
+import { useGetEmailDetail, useSimulateEmailOpen, getGetEmailDetailQueryKey } from "@workspace/api-client-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "@/hooks/use-toast";
 import {
   CheckCircle2,
   AlertCircle,
@@ -14,6 +17,7 @@ import {
   Link2,
   Monitor,
   Wifi,
+  FlaskConical,
 } from "lucide-react";
 
 interface EmailDetailDrawerProps {
@@ -37,18 +41,50 @@ function parseDeviceName(userAgent: string | null): string {
 }
 
 export function EmailDetailDrawer({ emailId, onClose }: EmailDetailDrawerProps) {
+  const queryClient = useQueryClient();
   const { data, isLoading } = useGetEmailDetail(emailId ?? 0, {
-    query: { enabled: emailId !== null, refetchInterval: 15000, queryKey: ["email-detail", emailId] },
+    query: { enabled: emailId !== null, refetchInterval: 5000, queryKey: ["email-detail", emailId] },
+  });
+
+  const simulate = useSimulateEmailOpen({
+    mutation: {
+      onSuccess: (result) => {
+        toast({
+          title: "✅ Simulasi open berhasil!",
+          description: `IP: ${result.ip} · Perangkat: ${result.device}`,
+        });
+        queryClient.invalidateQueries({ queryKey: getGetEmailDetailQueryKey(emailId ?? 0) });
+      },
+      onError: () => {
+        toast({ title: "Gagal simulasi", variant: "destructive" });
+      },
+    },
   });
 
   return (
     <Sheet open={emailId !== null} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent className="w-full sm:max-w-xl overflow-y-auto bg-card border-border">
         <SheetHeader className="pb-4 border-b border-border">
-          <SheetTitle className="font-mono text-base">Detail Tracking Email</SheetTitle>
-          <SheetDescription className="text-xs text-muted-foreground">
-            Riwayat open dan klik dari penerima
-          </SheetDescription>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <SheetTitle className="font-mono text-base">Detail Tracking Email</SheetTitle>
+              <SheetDescription className="text-xs text-muted-foreground mt-0.5">
+                Riwayat open dan klik dari penerima
+              </SheetDescription>
+            </div>
+            {data?.trackingId && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0 gap-1.5 border-yellow-500/40 text-yellow-400 hover:bg-yellow-500/10 hover:text-yellow-300 text-xs"
+                disabled={simulate.isPending}
+                onClick={() => simulate.mutate({ id: emailId ?? 0 })}
+              >
+                <FlaskConical className="w-3.5 h-3.5" />
+                {simulate.isPending ? "Memproses…" : "Simulasi Open"}
+              </Button>
+            )}
+          </div>
         </SheetHeader>
 
         {isLoading ? (

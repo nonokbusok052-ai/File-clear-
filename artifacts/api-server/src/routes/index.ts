@@ -7,6 +7,7 @@ import settingsRouter from "./settings";
 import trackRouter from "./track";
 import notificationsRouter from "./notifications";
 import emailDetailRouter from "./emailDetail";
+import simulateOpenRouter from "./simulateOpen";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(settingsRouter);
 router.use(trackRouter);
 router.use(notificationsRouter);
 router.use(emailDetailRouter);
+router.use(simulateOpenRouter);
 
 export default router;

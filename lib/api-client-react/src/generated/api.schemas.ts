@@ -95,6 +95,12 @@ export interface EmailLog {
   openedAt?: string | null;
 }
 
+export interface SimulateOpenResult {
+  success: boolean;
+  ip: string;
+  device: string;
+}
+
 export interface ClickLogItem {
   id: number;
   originalUrl: string;

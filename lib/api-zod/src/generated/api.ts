@@ -84,6 +84,21 @@ export const GetEmailHistoryResponse = zod.array(GetEmailHistoryResponseItem)
 
 
 /**
+ * Inserts a fake open log entry with a random IP and device for testing purposes
+ * @summary Simulate an email open for testing tracking
+ */
+export const SimulateEmailOpenParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const SimulateEmailOpenResponse = zod.object({
+  "success": zod.boolean(),
+  "ip": zod.string(),
+  "device": zod.string()
+})
+
+
+/**
  * Returns full tracking info including open count and click history for a single email
  * @summary Get tracking detail for a specific email
  */

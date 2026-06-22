@@ -103,6 +103,44 @@ paths:
                 items:
                   $ref: "#/components/schemas/EmailLog"
 
+  /email/{id}/simulate-open:
+    post:
+      operationId: simulateEmailOpen
+      tags: [email]
+      summary: Simulate an email open for testing tracking
+      description: Inserts a fake open log entry with a random IP and device for testing purposes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Simulation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulateOpenResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Email not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /email/{id}/detail:
     get:
       operationId: getEmailDetail
@@ -337,6 +375,20 @@ components:
         openedAt:
           type: ["string", "null"]
           format: date-time
+
+    SimulateOpenResult:
+      type: object
+      required:
+        - success
+        - ip
+        - device
+      properties:
+        success:
+          type: boolean
+        ip:
+          type: string
+        device:
+          type: string
 
     ClickLogItem:
       type: object

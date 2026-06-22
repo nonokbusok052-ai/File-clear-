@@ -27,6 +27,7 @@ import type {
   ErrorResponse,
   HealthStatus,
   NotificationOpensResult,
+  SimulateOpenResult,
   SmtpConfig,
   SmtpPreset,
   SmtpTestResult,
@@ -344,6 +345,77 @@ export function useGetEmailHistory<TData = Awaited<ReturnType<typeof getEmailHis
 
 
 
+
+export const getSimulateEmailOpenUrl = (id: number,) => {
+
+
+
+
+  return `/api/email/${id}/simulate-open`
+}
+
+/**
+ * Inserts a fake open log entry with a random IP and device for testing purposes
+ * @summary Simulate an email open for testing tracking
+ */
+export const simulateEmailOpen = async (id: number, options?: RequestInit): Promise<SimulateOpenResult> => {
+
+  return customFetch<SimulateOpenResult>(getSimulateEmailOpenUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSimulateEmailOpenMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateEmailOpen>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof simulateEmailOpen>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['simulateEmailOpen'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof simulateEmailOpen>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  simulateEmailOpen(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SimulateEmailOpenMutationResult = NonNullable<Awaited<ReturnType<typeof simulateEmailOpen>>>
+
+    export type SimulateEmailOpenMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Simulate an email open for testing tracking
+ */
+export const useSimulateEmailOpen = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateEmailOpen>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof simulateEmailOpen>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getSimulateEmailOpenMutationOptions(options));
+    }
 
 export const getGetEmailDetailUrl = (id: number,) => {
 
