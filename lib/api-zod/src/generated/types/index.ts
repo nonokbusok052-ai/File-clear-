@@ -17,6 +17,7 @@ export * from './errorResponse';
 export * from './healthStatus';
 export * from './notificationItem';
 export * from './notificationOpensResult';
+export * from './openLogItem';
 export * from './smtpConfig';
 export * from './smtpPreset';
 export * from './smtpTestResult';

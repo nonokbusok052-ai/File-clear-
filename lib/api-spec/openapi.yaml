@@ -357,6 +357,22 @@ components:
         ip:
           type: ["string", "null"]
 
+    OpenLogItem:
+      type: object
+      required:
+        - id
+        - openedAt
+      properties:
+        id:
+          type: integer
+        openedAt:
+          type: string
+          format: date-time
+        ip:
+          type: ["string", "null"]
+        userAgent:
+          type: ["string", "null"]
+
     EmailDetail:
       type: object
       required:
@@ -369,6 +385,7 @@ components:
         - openCount
         - clickCount
         - seenByAdmin
+        - opens
         - clicks
       properties:
         id:
@@ -400,6 +417,10 @@ components:
           type: integer
         seenByAdmin:
           type: boolean
+        opens:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenLogItem"
         clicks:
           type: array
           items:

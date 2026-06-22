@@ -105,6 +105,15 @@ export interface ClickLogItem {
   ip?: string | null;
 }
 
+export interface OpenLogItem {
+  id: number;
+  openedAt: string;
+  /** @nullable */
+  ip?: string | null;
+  /** @nullable */
+  userAgent?: string | null;
+}
+
 export type EmailDetailStatus = typeof EmailDetailStatus[keyof typeof EmailDetailStatus];
 
 
@@ -131,6 +140,7 @@ export interface EmailDetail {
   openCount: number;
   clickCount: number;
   seenByAdmin: boolean;
+  opens: OpenLogItem[];
   clicks: ClickLogItem[];
 }
 

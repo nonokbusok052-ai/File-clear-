@@ -7,6 +7,7 @@
  */
 import type { ClickLogItem } from './clickLogItem';
 import type { EmailDetailStatus } from './emailDetailStatus';
+import type { OpenLogItem } from './openLogItem';
 
 export interface EmailDetail {
   id: number;
@@ -26,5 +27,6 @@ export interface EmailDetail {
   openCount: number;
   clickCount: number;
   seenByAdmin: boolean;
+  opens: OpenLogItem[];
   clicks: ClickLogItem[];
 }

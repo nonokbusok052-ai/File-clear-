@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, emailLogsTable, emailClickLogsTable } from "@workspace/db";
+import { db, emailLogsTable, emailClickLogsTable, emailOpenLogsTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
@@ -37,6 +37,16 @@ router.get("/email/:id/detail", async (req, res) => {
           .limit(100)
       : [];
 
+    // Ambil riwayat open dengan IP & perangkat
+    const opens = log.trackingId
+      ? await db
+          .select()
+          .from(emailOpenLogsTable)
+          .where(eq(emailOpenLogsTable.trackingId, log.trackingId))
+          .orderBy(desc(emailOpenLogsTable.openedAt))
+          .limit(100)
+      : [];
+
     res.json({
       id: log.id,
       to: log.to,
@@ -51,6 +61,12 @@ router.get("/email/:id/detail", async (req, res) => {
       openCount: log.openCount,
       clickCount: log.clickCount,
       seenByAdmin: log.seenByAdmin,
+      opens: opens.map((o) => ({
+        id: o.id,
+        openedAt: o.openedAt.toISOString(),
+        ip: o.ip ?? null,
+        userAgent: o.userAgent ?? null,
+      })),
       clicks: clicks.map((c) => ({
         id: c.id,
         originalUrl: c.originalUrl,

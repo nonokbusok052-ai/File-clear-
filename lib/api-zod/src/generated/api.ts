@@ -105,6 +105,12 @@ export const GetEmailDetailResponse = zod.object({
   "openCount": zod.number(),
   "clickCount": zod.number(),
   "seenByAdmin": zod.boolean(),
+  "opens": zod.array(zod.object({
+  "id": zod.number(),
+  "openedAt": zod.coerce.date(),
+  "ip": zod.string().nullish(),
+  "userAgent": zod.string().nullish()
+})),
   "clicks": zod.array(zod.object({
   "id": zod.number(),
   "originalUrl": zod.string(),

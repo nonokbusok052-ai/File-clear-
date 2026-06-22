@@ -21,9 +21,24 @@ interface EmailDetailDrawerProps {
   onClose: () => void;
 }
 
+function parseDeviceName(userAgent: string | null): string {
+  if (!userAgent) return "Perangkat tidak diketahui";
+  const ua = userAgent.toLowerCase();
+  if (ua.includes("iphone")) return "iPhone";
+  if (ua.includes("ipad")) return "iPad";
+  if (ua.includes("android") && ua.includes("mobile")) return "Android (HP)";
+  if (ua.includes("android")) return "Android (Tablet)";
+  if (ua.includes("windows phone")) return "Windows Phone";
+  if (ua.includes("macintosh") || ua.includes("mac os x")) return "Mac";
+  if (ua.includes("windows")) return "Windows PC";
+  if (ua.includes("linux")) return "Linux";
+  if (ua.includes("cros")) return "Chromebook";
+  return userAgent.slice(0, 50) + (userAgent.length > 50 ? "…" : "");
+}
+
 export function EmailDetailDrawer({ emailId, onClose }: EmailDetailDrawerProps) {
   const { data, isLoading } = useGetEmailDetail(emailId ?? 0, {
-    query: { enabled: emailId !== null, refetchInterval: 15000 },
+    query: { enabled: emailId !== null, refetchInterval: 15000, queryKey: ["email-detail", emailId] },
   });
 
   return (
@@ -120,6 +135,50 @@ export function EmailDetailDrawer({ emailId, onClose }: EmailDetailDrawerProps) 
               )}
             </div>
 
+            {/* Riwayat Open dengan IP & Perangkat */}
+            {data.opens && data.opens.length > 0 && (
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                  Riwayat Dibuka ({data.opens.length}x)
+                </p>
+                <div className="space-y-2">
+                  {data.opens.map((open, idx) => (
+                    <div
+                      key={open.id}
+                      className="bg-blue-500/10 border border-blue-500/20 rounded-lg px-3 py-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-blue-400">
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          <span>Open #{idx + 1}</span>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] h-5 border-blue-500/30 text-blue-300">
+                          {format(new Date(open.openedAt), "d MMM yyyy HH:mm:ss")}
+                        </Badge>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground pl-5">
+                        {open.ip && (
+                          <span className="flex items-center gap-1 font-mono">
+                            <Wifi className="w-3 h-3 text-blue-400" />
+                            {open.ip}
+                          </span>
+                        )}
+                        {open.userAgent && (
+                          <span className="flex items-center gap-1" title={open.userAgent}>
+                            <Monitor className="w-3 h-3 text-blue-400 shrink-0" />
+                            {parseDeviceName(open.userAgent)}
+                          </span>
+                        )}
+                        {!open.ip && !open.userAgent && (
+                          <span className="italic">Info perangkat tidak tersedia</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Riwayat Klik */}
             {data.clicks.length > 0 && (
               <div>
@@ -149,15 +208,15 @@ export function EmailDetailDrawer({ emailId, onClose }: EmailDetailDrawerProps) 
                           {format(new Date(click.clickedAt), "d MMM yyyy HH:mm:ss")}
                         </span>
                         {click.ip && (
-                          <span className="flex items-center gap-1">
+                          <span className="flex items-center gap-1 font-mono">
                             <Wifi className="w-3 h-3" />
                             {click.ip}
                           </span>
                         )}
                         {click.userAgent && (
-                          <span className="flex items-center gap-1 max-w-full truncate" title={click.userAgent}>
+                          <span className="flex items-center gap-1" title={click.userAgent}>
                             <Monitor className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{click.userAgent.slice(0, 60)}{click.userAgent.length > 60 ? "…" : ""}</span>
+                            {parseDeviceName(click.userAgent)}
                           </span>
                         )}
                       </div>

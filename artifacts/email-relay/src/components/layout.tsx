@@ -23,7 +23,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   // Fetch notifikasi awal + polling 3 detik sebagai cadangan jika SSE tidak jalan
   const { data: notifData, refetch } = useGetNotificationOpens({
-    query: { refetchInterval: 3000 },
+    query: { refetchInterval: 3000, queryKey: ["notification-opens"] },
   });
   const markSeen = useMarkNotificationsSeen();
 

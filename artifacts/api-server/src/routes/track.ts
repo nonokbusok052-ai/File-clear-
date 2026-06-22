@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, emailLogsTable, emailClickLogsTable } from "@workspace/db";
+import { db, emailLogsTable, emailClickLogsTable, emailOpenLogsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { emitNewOpen } from "../lib/notificationBus";
@@ -26,6 +26,9 @@ router.get("/track/:trackingId.gif", async (req, res) => {
   res.end(PIXEL);
 
   const userAgent = req.headers["user-agent"] || "";
+  const ip = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim()
+    || req.socket.remoteAddress
+    || "";
 
   try {
     const rows = await db
@@ -80,6 +83,13 @@ router.get("/track/:trackingId.gif", async (req, res) => {
         })
         .where(eq(emailLogsTable.trackingId, trackingId));
 
+      // Simpan log open dengan IP dan user agent
+      await db.insert(emailOpenLogsTable).values({
+        trackingId,
+        ip,
+        userAgent,
+      });
+
       // Kirim notifikasi real-time ke semua browser yang terhubung
       if (fullRows.length > 0) {
         const r = fullRows[0];
@@ -94,7 +104,7 @@ router.get("/track/:trackingId.gif", async (req, res) => {
         });
       }
 
-      logger.info({ trackingId, userAgent }, "Pixel akses ke-2 → dihitung sebagai open manusia, notifikasi real-time dikirim");
+      logger.info({ trackingId, userAgent, ip }, "Pixel akses ke-2 → dihitung sebagai open manusia, notifikasi real-time dikirim");
       return;
     }
 
@@ -115,7 +125,14 @@ router.get("/track/:trackingId.gif", async (req, res) => {
       })
       .where(eq(emailLogsTable.trackingId, trackingId));
 
-    logger.info({ trackingId, userAgent }, "Pixel open tambahan dicatat");
+    // Simpan log open tambahan dengan IP dan user agent
+    await db.insert(emailOpenLogsTable).values({
+      trackingId,
+      ip,
+      userAgent,
+    });
+
+    logger.info({ trackingId, userAgent, ip }, "Pixel open tambahan dicatat");
   } catch (err) {
     logger.error({ err }, "Failed to record email open");
   }
