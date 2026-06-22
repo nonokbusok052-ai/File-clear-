@@ -81,6 +81,34 @@ export const GetEmailHistoryResponse = zod.array(GetEmailHistoryResponseItem)
 
 
 /**
+ * Returns emails that have been opened or clicked but not yet seen by admin
+ * @summary Get unseen open/click notifications
+ */
+export const GetNotificationOpensResponse = zod.object({
+  "unseen": zod.number(),
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "to": zod.string(),
+  "subject": zod.string(),
+  "openedAt": zod.coerce.date().nullish(),
+  "openCount": zod.number(),
+  "clickCount": zod.number(),
+  "sentAt": zod.coerce.date(),
+  "seenByAdmin": zod.boolean()
+}))
+})
+
+
+/**
+ * Marks all open/click notifications as seen by admin
+ * @summary Mark all notifications as seen
+ */
+export const MarkNotificationsSeenResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
  * Returns list of common email provider SMTP presets
  * @summary Get SMTP provider presets
  */

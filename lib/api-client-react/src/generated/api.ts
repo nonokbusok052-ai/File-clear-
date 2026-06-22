@@ -25,9 +25,11 @@ import type {
   EmailSendResult,
   ErrorResponse,
   HealthStatus,
+  NotificationOpensResult,
   SmtpConfig,
   SmtpPreset,
-  SmtpTestResult
+  SmtpTestResult,
+  SuccessResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -341,6 +343,155 @@ export function useGetEmailHistory<TData = Awaited<ReturnType<typeof getEmailHis
 
 
 
+
+export const getGetNotificationOpensUrl = () => {
+
+
+
+
+  return `/api/notifications/opens`
+}
+
+/**
+ * Returns emails that have been opened or clicked but not yet seen by admin
+ * @summary Get unseen open/click notifications
+ */
+export const getNotificationOpens = async ( options?: RequestInit): Promise<NotificationOpensResult> => {
+
+  return customFetch<NotificationOpensResult>(getGetNotificationOpensUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNotificationOpensQueryKey = () => {
+    return [
+    `/api/notifications/opens`
+    ] as const;
+    }
+
+
+export const getGetNotificationOpensQueryOptions = <TData = Awaited<ReturnType<typeof getNotificationOpens>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNotificationOpens>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNotificationOpensQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNotificationOpens>>> = ({ signal }) => getNotificationOpens({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNotificationOpens>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNotificationOpensQueryResult = NonNullable<Awaited<ReturnType<typeof getNotificationOpens>>>
+export type GetNotificationOpensQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get unseen open/click notifications
+ */
+
+export function useGetNotificationOpens<TData = Awaited<ReturnType<typeof getNotificationOpens>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNotificationOpens>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNotificationOpensQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getMarkNotificationsSeenUrl = () => {
+
+
+
+
+  return `/api/notifications/seen`
+}
+
+/**
+ * Marks all open/click notifications as seen by admin
+ * @summary Mark all notifications as seen
+ */
+export const markNotificationsSeen = async ( options?: RequestInit): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getMarkNotificationsSeenUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getMarkNotificationsSeenMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationsSeen>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markNotificationsSeen>>, TError,void, TContext> => {
+
+const mutationKey = ['markNotificationsSeen'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markNotificationsSeen>>, void> = () => {
+
+
+          return  markNotificationsSeen(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkNotificationsSeenMutationResult = NonNullable<Awaited<ReturnType<typeof markNotificationsSeen>>>
+
+    export type MarkNotificationsSeenMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Mark all notifications as seen
+ */
+export const useMarkNotificationsSeen = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationsSeen>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markNotificationsSeen>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getMarkNotificationsSeenMutationOptions(options));
+    }
 
 export const getGetSmtpPresetsUrl = () => {
 

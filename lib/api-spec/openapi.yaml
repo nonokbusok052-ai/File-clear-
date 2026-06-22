@@ -103,6 +103,46 @@ paths:
                 items:
                   $ref: "#/components/schemas/EmailLog"
 
+  /notifications/opens:
+    get:
+      operationId: getNotificationOpens
+      tags: [email]
+      summary: Get unseen open/click notifications
+      description: Returns emails that have been opened or clicked but not yet seen by admin
+      responses:
+        "200":
+          description: Notification list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationOpensResult"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /notifications/seen:
+    post:
+      operationId: markNotificationsSeen
+      tags: [email]
+      summary: Mark all notifications as seen
+      description: Marks all open/click notifications as seen by admin
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /smtp/presets:
     get:
       operationId: getSmtpPresets
@@ -250,6 +290,57 @@ components:
           type: string
         senderName:
           type: ["string", "null"]
+
+    NotificationItem:
+      type: object
+      required:
+        - id
+        - to
+        - subject
+        - openCount
+        - clickCount
+        - sentAt
+        - seenByAdmin
+      properties:
+        id:
+          type: integer
+        to:
+          type: string
+        subject:
+          type: string
+        openedAt:
+          type: ["string", "null"]
+          format: date-time
+        openCount:
+          type: integer
+        clickCount:
+          type: integer
+        sentAt:
+          type: string
+          format: date-time
+        seenByAdmin:
+          type: boolean
+
+    NotificationOpensResult:
+      type: object
+      required:
+        - unseen
+        - items
+      properties:
+        unseen:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationItem"
+
+    SuccessResponse:
+      type: object
+      required:
+        - success
+      properties:
+        success:
+          type: boolean
 
     ErrorResponse:
       type: object

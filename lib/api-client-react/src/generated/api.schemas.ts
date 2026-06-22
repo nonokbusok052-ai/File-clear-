@@ -91,6 +91,27 @@ export interface EmailLog {
   senderName?: string | null;
 }
 
+export interface NotificationItem {
+  id: number;
+  to: string;
+  subject: string;
+  /** @nullable */
+  openedAt?: string | null;
+  openCount: number;
+  clickCount: number;
+  sentAt: string;
+  seenByAdmin: boolean;
+}
+
+export interface NotificationOpensResult {
+  unseen: number;
+  items: NotificationItem[];
+}
+
+export interface SuccessResponse {
+  success: boolean;
+}
+
 export interface ErrorResponse {
   error: string;
   /** @nullable */
