@@ -21,8 +21,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [realtimeItems, setRealtimeItems] = useState<NotifItem[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Fetch notifikasi awal dari server (untuk load pertama dan setelah mark seen)
-  const { data: notifData, refetch } = useGetNotificationOpens();
+  // Fetch notifikasi awal + polling 3 detik sebagai cadangan jika SSE tidak jalan
+  const { data: notifData, refetch } = useGetNotificationOpens({
+    query: { refetchInterval: 3000 },
+  });
   const markSeen = useMarkNotificationsSeen();
 
   // Gabungkan data server + real-time (hindari duplikat berdasarkan id)

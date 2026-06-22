@@ -9,19 +9,39 @@ const router = Router();
 // GET /api/notifications/stream — SSE real-time push
 router.get("/notifications/stream", (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("Access-Control-Allow-Origin", "*");
+  // Beritahu nginx/proxy untuk TIDAK buffer response ini
+  res.setHeader("X-Accel-Buffering", "no");
+  res.setHeader("Transfer-Encoding", "chunked");
+
+  // Flush headers segera agar koneksi SSE terbuka
   res.flushHeaders();
 
-  // Kirim heartbeat setiap 25 detik agar koneksi tidak terputus
+  // Kirim komentar kosong awal untuk flush buffer proxy
+  res.write(": connected\n\n");
+  // @ts-expect-error — flush tersedia di beberapa versi Express/Node
+  if (typeof (res as unknown as { flush?: () => void }).flush === "function") {
+    (res as unknown as { flush: () => void }).flush();
+  }
+
+  // Kirim heartbeat setiap 15 detik agar koneksi tidak terputus oleh proxy
   const heartbeat = setInterval(() => {
     res.write(": heartbeat\n\n");
-  }, 25000);
+    // @ts-expect-error
+    if (typeof (res as unknown as { flush?: () => void }).flush === "function") {
+      (res as unknown as { flush: () => void }).flush();
+    }
+  }, 15000);
 
   // Daftarkan listener — kirim event ke browser saat ada open baru
   const unsubscribe = onNewOpen((payload) => {
     res.write(`event: new_open\ndata: ${JSON.stringify(payload)}\n\n`);
+    // @ts-expect-error
+    if (typeof (res as unknown as { flush?: () => void }).flush === "function") {
+      (res as unknown as { flush: () => void }).flush();
+    }
   });
 
   // Bersihkan saat client disconnect
